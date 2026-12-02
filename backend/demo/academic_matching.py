@@ -169,15 +169,32 @@ def candidate_academic_matching_page(api_request, display_api_error):
         display_api_error(response)
         return
 
+    allowed_statuses = {
+        "DRAFT",
+        "SUBMITTED",
+        "UNDER_REVIEW",
+        "ELIGIBLE",
+    }
+
     applications = [
-        app for app in response.json() if app.get("status") == "DRAFT"
+        app
+        for app in response.json()
+        if app.get("status") in allowed_statuses
     ]
+
     if not applications:
-        st.info("No draft applications available.")
+        st.info(
+            "No applications eligible for AI Academic Matching "
+            "are available."
+        )
         return
 
     options = {
-        app["id"]: f"Application #{app['id']} | Position #{app['position_id']}"
+        app["id"]: (
+            f"Application #{app['id']} | "
+            f"Position #{app['position_id']} | "
+            f"{app['status']}"
+        )
         for app in applications
     }
     application_id = st.selectbox(
@@ -190,6 +207,7 @@ def candidate_academic_matching_page(api_request, display_api_error):
     if st.session_state.get("matching_result_application") != application_id:
         st.session_state.pop("matching_result", None)
         st.session_state.pop("matching_requirements", None)
+        st.session_state.pop("matching_evidence_details", None)
         st.session_state["matching_result_application"] = application_id
 
     st.divider()

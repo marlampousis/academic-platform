@@ -5,6 +5,8 @@ import streamlit as st
 from ai_review import candidate_ai_review_page
 from academic_matching import candidate_academic_matching_page
 
+from committee_review import committee_ai_review_page
+
 API_URL = "http://127.0.0.1:8000"
 
 st.set_page_config(
@@ -1679,9 +1681,37 @@ def reviewer_dashboard():
         if item["id"] == assignment_id
     )
 
-    if selected_assignment["status"] != "IN_EVALUATION":
-        st.warning(
-            "This application is not currently IN_EVALUATION."
+    assignment_status = selected_assignment["status"]
+
+    if assignment_status in {
+        "ASSIGNED",
+        "IN_EVALUATION",
+        "COMPLETED",
+    }:
+        st.divider()
+
+        with st.expander(
+            "AI Academic Matching & Evidence",
+            expanded=True,
+        ):
+            committee_ai_review_page(
+                api_request=api_request,
+                display_api_error=display_api_error,
+                application_id=int(
+                    selected_assignment["application_id"]
+                ),
+                assignment_status=assignment_status,
+            )
+
+        st.divider()
+
+    # The existing evaluation scoring workflow is only
+    # available while an assignment is IN_EVALUATION.
+    if assignment_status != "IN_EVALUATION":
+        st.info(
+            "This assignment is not currently in evaluation. "
+            "Evaluation scoring and report submission "
+            "are unavailable."
         )
         return
 

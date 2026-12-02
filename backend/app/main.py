@@ -53,6 +53,8 @@ from app.ai.router import router as ai_router
 from app.ai.matching_router import router as matching_router
 from app.ai.matching_router import artifact_router
 
+from app.ai.committee_matching_router import router as committee_matching_router
+
 app = FastAPI(
     title="Academic Platform API",
     version="0.1.0"
@@ -108,6 +110,8 @@ app.include_router(email_router)
 app.include_router(ai_router)
 app.include_router(matching_router)
 app.include_router(artifact_router)
+
+app.include_router(committee_matching_router)
 
 @app.get("/")
 def root():

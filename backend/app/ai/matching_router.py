@@ -104,10 +104,18 @@ def generate_matching_draft(
             detail="Application not found",
         )
 
-    if application.status != "DRAFT":
+    if application.status not in {
+        "DRAFT",
+        "SUBMITTED",
+        "UNDER_REVIEW",
+        "ELIGIBLE",
+    }:
         raise HTTPException(
             status_code=409,
-            detail="Matching preview requires a draft application",
+            detail=(
+                "Matching is unavailable for applications "
+                "in this status"
+            ),
         )
 
     if not settings.GEMINI_MODEL or not settings.GOOGLE_API_KEY:

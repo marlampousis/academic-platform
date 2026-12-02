@@ -95,21 +95,31 @@ class TestAIMatchingRouter(unittest.TestCase):
         self.assertEqual(response.status_code, 403)
         self.db.get.assert_not_called()
 
-    def test_non_draft_application_rejected(self):
+    def test_rejected_application_cannot_generate_matching(self):
         self.authenticate(user_id=5)
         self.mock_application(
             11,
             owner_id=5,
-            status="SUBMITTED",
+            status="REJECTED",
         )
 
-        response = self.client.post(ENDPOINT_11)
+        with patch(
+            "app.ai.matching_router.start_matching_run"
+        ) as start_run:
+            response = self.client.post(ENDPOINT_11)
 
         self.assertEqual(response.status_code, 409)
+        start_run.assert_not_called()
 
     def test_authorized_candidate_reaches_matching(self):
+        self.assert_authorized_matching_success(status="DRAFT")
+
+    def test_eligible_application_can_generate_matching(self):
+        self.assert_authorized_matching_success(status="ELIGIBLE")
+
+    def assert_authorized_matching_success(self, *, status):
         self.authenticate(user_id=5)
-        self.mock_application(11, owner_id=5)
+        self.mock_application(11, owner_id=5, status=status)
 
         context = SimpleNamespace(
             application_id=11,
