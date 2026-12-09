@@ -17,6 +17,9 @@ from app.evaluation_criteria.models import (
     EvaluationCriterion,
 )
 
+from app.ai.services.evaluation_assignment_lock_service import (
+    lock_evaluation_assignment,
+)
 
 def calculate_reviewer_weighted_score(
     db: Session,
@@ -206,17 +209,92 @@ def update_evaluation_report(
         report.id,
     )
 
+
+class EvaluationReportSubmissionConflict(ValueError):
+    """Report cannot be submitted in its current state."""
+
+
 def submit_evaluation_report(
     db: Session,
     report: EvaluationReport,
 ) -> EvaluationReport:
-    report.status = "SUBMITTED"
-    report.submitted_at = datetime.utcnow()
+    """
+    Submit an official evaluation report atomically.
 
-    db.commit()
-    db.refresh(report)
+    Acquire the same assignment lock used by AI
+    evaluation editing.
 
-    return get_evaluation_report_by_id(
-        db,
-        report.id,
-    )      
+    Revalidate the report AFTER acquiring the lock
+    to prevent an edit/submission race.
+
+    The function owns the transaction.
+    """
+
+    try:
+        # 1. Lock the shared committee assignment.
+        assignment = lock_evaluation_assignment(
+            db,
+            assignment_id=report.committee_application_id,
+        )
+
+        # 2. Verify assignment status.
+        if assignment.status != "IN_EVALUATION":
+            raise EvaluationReportSubmissionConflict(
+                "Application is no longer in evaluation"
+            )
+
+        # 3. Reload report state after acquiring lock.
+        db.refresh(report)
+
+        if report.committee_application_id != assignment.id:
+            raise EvaluationReportSubmissionConflict(
+                "Report does not belong to this assignment"
+            )
+
+        if report.status == "SUBMITTED":
+            raise EvaluationReportSubmissionConflict(
+                "Evaluation report is already submitted"
+            )
+
+        if report.status != "DRAFT":
+            raise EvaluationReportSubmissionConflict(
+                "Evaluation report is not a draft"
+            )
+
+        # 4. Verify all active criteria have scores.
+        if not reviewer_scoring_is_complete(
+            db=db,
+            committee_id=assignment.committee_id,
+            committee_application_id=assignment.id,
+            reviewer_id=report.reviewer_id,
+        ):
+            raise EvaluationReportSubmissionConflict(
+                "All active criteria must be scored "
+                "before submission"
+            )
+
+        # 5. Recalculate the score under the lock.
+        report.weighted_score = (
+            calculate_reviewer_weighted_score(
+                db=db,
+                committee_application_id=assignment.id,
+                reviewer_id=report.reviewer_id,
+            )
+        )
+
+        # 6. Submit.
+        report.status = "SUBMITTED"
+        report.submitted_at = datetime.utcnow()
+
+        # 7. Commit the transaction.
+        db.commit()
+        db.refresh(report)
+
+        return get_evaluation_report_by_id(
+            db,
+            report.id,
+        )
+
+    except Exception:
+        db.rollback()
+        raise

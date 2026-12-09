@@ -71,6 +71,10 @@ from app.ai.services.evaluation_draft_edit_history_service import (
     load_evaluation_draft_edit_history,
 )
 
+from app.ai.services.evaluation_draft_edit_eligibility_service import (
+    EvaluationDraftEditLockedError,
+)
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter(
@@ -411,6 +415,14 @@ def submit_evaluation_criterion_edit(
             ),
         ) from exc
 
+    except EvaluationDraftEditLockedError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Official evaluation report has already "
+                "been submitted. AI draft editing is locked."
+            ),
+        ) from exc
     except (
         EvaluationDraftEditError,
         EvaluationDraftHistoryError,

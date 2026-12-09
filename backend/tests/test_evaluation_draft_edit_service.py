@@ -25,7 +25,9 @@ from app.ai.services.evaluation_draft_edit_validation_service import (
 from app.ai.services.evaluation_draft_version_service import (
     ReviewedEvaluationDraft,
 )
-
+from app.ai.services.evaluation_draft_edit_eligibility_service import (
+    EvaluationDraftEditLockedError,
+)
 
 MODULE = "app.ai.services.evaluation_draft_edit_service"
 
@@ -78,6 +80,7 @@ def make_request():
     )
 
 
+
 class TestEvaluationDraftEditService(unittest.TestCase):
 
     def setUp(self):
@@ -101,7 +104,7 @@ class TestEvaluationDraftEditService(unittest.TestCase):
             candidate_user_id=1,
         )
 
-        # Simulate SELECT ... FOR UPDATE.
+        # Mock SELECT ... FOR UPDATE on AIArtifact.
         locked_query = Mock()
         locked_query.filter.return_value = locked_query
         locked_query.with_for_update.return_value = (
@@ -111,7 +114,7 @@ class TestEvaluationDraftEditService(unittest.TestCase):
             self.artifact
         )
 
-        # Simulate an empty edit history.
+        # Mock an empty human-edit history.
         history_query = Mock()
         history_query.filter.return_value = history_query
         history_query.order_by.return_value = (
@@ -130,18 +133,18 @@ class TestEvaluationDraftEditService(unittest.TestCase):
                 return history_query
 
             raise AssertionError(
-                "Unexpected model query"
+                f"Unexpected model query: {model}"
             )
 
         self.db.query.side_effect = query
 
-        # Simulate PostgreSQL assigning an ID
-        # to a newly inserted review event.
+        # Simulate the database assigning a review event ID.
         def set_event_id(event):
             event.id = 48
 
         self.db.add.side_effect = set_event_id
 
+        # Mock committee authorization.
         authorization = patch(
             MODULE + ".authorize_committee_matching_access",
             return_value=self.access,
@@ -149,6 +152,7 @@ class TestEvaluationDraftEditService(unittest.TestCase):
         self.authorize = authorization.start()
         self.addCleanup(authorization.stop)
 
+        # Mock loading the original AI evaluation.
         retrieval = patch(
             MODULE + ".get_saved_evaluation_draft",
             return_value=SimpleNamespace(
@@ -157,6 +161,27 @@ class TestEvaluationDraftEditService(unittest.TestCase):
         )
         self.retrieve = retrieval.start()
         self.addCleanup(retrieval.stop)
+
+        # Mock locking the shared committee assignment.
+        assignment_lock = patch(
+            MODULE + ".lock_evaluation_assignment",
+            return_value=SimpleNamespace(
+                id=6,
+                application_id=10,
+                committee_id=7,
+                status="IN_EVALUATION",
+            ),
+        )
+        self.lock_assignment = assignment_lock.start()
+        self.addCleanup(assignment_lock.stop)
+
+        # Mock the official-report eligibility check.
+        # Individual tests can override this to reject edits.
+        eligibility = patch(
+            MODULE + ".ensure_evaluation_draft_edit_allowed",
+        )
+        self.check_eligibility = eligibility.start()
+        self.addCleanup(eligibility.stop)
 
     def save(self):
         return save_evaluation_criterion_edit(
@@ -167,6 +192,10 @@ class TestEvaluationDraftEditService(unittest.TestCase):
             reviewer_role="REVIEWER",
             request=make_request(),
         )
+
+    # --------------------------------------------------
+    # Existing successful-edit tests
+    # --------------------------------------------------
 
     def test_saves_valid_human_correction(self):
         result = self.save()
@@ -203,7 +232,6 @@ class TestEvaluationDraftEditService(unittest.TestCase):
         self.assertIsInstance(event, AIReviewEvent)
         self.assertEqual(event.artifact_id, 13)
         self.assertEqual(event.reviewer_id, 3)
-
         self.assertEqual(
             event.action,
             "EDIT_CRITERION",
@@ -213,44 +241,36 @@ class TestEvaluationDraftEditService(unittest.TestCase):
             event.after_json["source"],
             "EVALUATION_DRAFT_EDIT",
         )
-
         self.assertEqual(
             event.after_json["schema_version"],
             1,
         )
-
         self.assertEqual(
             event.after_json["criterion_id"],
             21,
         )
-
         self.assertEqual(
             event.after_json["previous_version"],
             1,
         )
-
         self.assertEqual(
             event.after_json["new_version"],
             2,
         )
-
         self.assertEqual(
             event.after_json["criterion"]["weaknesses"],
             [],
         )
-
         self.assertEqual(
             event.comment,
             "Corrected unsupported AI wording.",
         )
 
         self.assertIsNotNone(event.before_json)
-
         self.assertEqual(
             event.before_json["criterion_id"],
             21,
         )
-
         self.assertEqual(
             event.before_json["weaknesses"],
             [
@@ -261,17 +281,22 @@ class TestEvaluationDraftEditService(unittest.TestCase):
     def test_locks_before_loading_edit_history(self):
         self.save()
 
+        self.lock_assignment.assert_called_once_with(
+            self.db,
+            assignment_id=6,
+        )
+
         self.locked_query.with_for_update.assert_called_once()
         self.history_query.all.assert_called_once()
         self.authorize.assert_called_once()
 
+    # --------------------------------------------------
+    # Existing rejection and rollback tests
+    # --------------------------------------------------
+
     def test_rejects_stale_version(self):
-        # Another reviewer has already saved version 2.
         self.artifact.version = 2
 
-        # Reconstruction is tested separately.
-        # Return a valid reconstructed version 2 so
-        # this test isolates optimistic concurrency.
         reconstructed = ReviewedEvaluationDraft(
             draft=make_draft(),
             original_version=1,
@@ -304,6 +329,9 @@ class TestEvaluationDraftEditService(unittest.TestCase):
         ):
             self.save()
 
+        self.lock_assignment.assert_not_called()
+        self.check_eligibility.assert_not_called()
+
         self.db.query.assert_not_called()
         self.db.add.assert_not_called()
         self.db.commit.assert_not_called()
@@ -319,6 +347,102 @@ class TestEvaluationDraftEditService(unittest.TestCase):
 
         self.db.rollback.assert_called_once()
         self.db.commit.assert_not_called()
+
+    # --------------------------------------------------
+    # NEW: Assignment lock and eligibility tests
+    # --------------------------------------------------
+
+    def test_checks_report_eligibility_before_saving(self):
+        self.save()
+
+        self.lock_assignment.assert_called_once_with(
+            self.db,
+            assignment_id=6,
+        )
+
+        self.check_eligibility.assert_called_once_with(
+            self.db,
+            committee_assignment_id=6,
+            reviewer_id=3,
+        )
+
+        # Confirm both checks happened before the write.
+        self.db.add.assert_called_once()
+        self.db.commit.assert_called_once()
+
+    def test_rejects_reviewer_with_submitted_report(self):
+        self.check_eligibility.side_effect = (
+            EvaluationDraftEditLockedError(
+                "Official report already submitted"
+            )
+        )
+
+        with self.assertRaises(
+            EvaluationDraftEditLockedError
+        ):
+            self.save()
+
+        self.lock_assignment.assert_called_once_with(
+            self.db,
+            assignment_id=6,
+        )
+
+        self.check_eligibility.assert_called_once_with(
+            self.db,
+            committee_assignment_id=6,
+            reviewer_id=3,
+        )
+
+        # No AI artifact or audit event changes.
+        self.db.add.assert_not_called()
+        self.db.flush.assert_not_called()
+        self.db.commit.assert_not_called()
+        self.db.rollback.assert_called_once()
+
+        self.assertEqual(self.artifact.version, 1)
+        self.assertEqual(
+            self.artifact.status,
+            "REVIEW_REQUIRED",
+        )
+        self.assertEqual(
+            self.artifact.payload_json,
+            self.original_payload,
+        )
+
+        # The artifact row should not be locked
+        # after report eligibility has already failed.
+        self.locked_query.with_for_update.assert_not_called()
+
+    def test_rejects_completed_assignment(self):
+        self.lock_assignment.return_value.status = (
+            "COMPLETED"
+        )
+
+        # The service should raise EvaluationDraftEditError,
+        # which inherits from ValueError.
+        with self.assertRaises(ValueError):
+            self.save()
+
+        self.lock_assignment.assert_called_once_with(
+            self.db,
+            assignment_id=6,
+        )
+
+        # Stop before checking the report or editing.
+        self.check_eligibility.assert_not_called()
+        self.locked_query.with_for_update.assert_not_called()
+
+        self.db.add.assert_not_called()
+        self.db.flush.assert_not_called()
+        self.db.commit.assert_not_called()
+        self.db.rollback.assert_called_once()
+
+        self.assertEqual(self.artifact.version, 1)
+        self.assertEqual(
+            self.artifact.status,
+            "REVIEW_REQUIRED",
+        )
+
 
 
 if __name__ == "__main__":

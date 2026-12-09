@@ -24,6 +24,9 @@ from app.ai.services.evaluation_draft_retrieval_service import (
 from app.ai.services.evaluation_draft_version_service import (
     EvaluationDraftHistoryError,
 )
+from app.ai.services.evaluation_draft_edit_eligibility_service import (
+    EvaluationDraftEditLockedError,
+)
 
 MODULE = "app.ai.evaluation_draft_router"
 
@@ -316,8 +319,8 @@ class TestEvaluationDraftEditRouter(unittest.TestCase):
             )
 
         self.assertEqual(response.status_code, 409)
-    
-    
+
+
     def test_get_edit_history_success(self):
         access = SimpleNamespace(
             application_id=10,
@@ -477,6 +480,27 @@ class TestEvaluationDraftEditRouter(unittest.TestCase):
 
         self.assertEqual(response.status_code, 403)
         history.assert_not_called()
+
+    def test_submitted_report_blocks_edit_endpoint(self):
+        self.save_edit.side_effect = (
+            EvaluationDraftEditLockedError(
+                "Official report already submitted"
+            )
+        )
+
+        response = self.client.post(
+            ENDPOINT,
+            json=valid_payload(),
+        )
+
+        self.assertEqual(response.status_code, 409)
+
+        self.assertIn(
+            "submitted",
+            response.json()["detail"].lower(),
+        )
+
+        self.save_edit.assert_called_once()
 
 if __name__ == "__main__":
     unittest.main()

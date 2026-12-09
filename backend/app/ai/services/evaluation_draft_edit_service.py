@@ -22,7 +22,13 @@ from app.ai.services.evaluation_draft_version_service import (
     EDIT_SOURCE,
     reconstruct_reviewed_evaluation_draft,
 )
+from app.ai.services.evaluation_assignment_lock_service import (
+    lock_evaluation_assignment,
+)
 
+from app.ai.services.evaluation_draft_edit_eligibility_service import (
+    ensure_evaluation_draft_edit_allowed,
+)
 
 @dataclass(frozen=True)
 class SavedCriterionEdit:
@@ -60,6 +66,33 @@ def save_evaluation_criterion_edit(
             reviewer_id=reviewer_id,
             reviewer_role=reviewer_role,
             require_write=True,
+        )
+
+        # Lock the shared committee assignment first.
+        # Official report submission must acquire
+        # this same lock before changing report status.
+        locked_assignment = lock_evaluation_assignment(
+            db,
+            assignment_id=access.assignment_id,
+        )
+
+        # Recheck the assignment under the lock.
+        if (
+            locked_assignment.id != access.assignment_id
+            or locked_assignment.application_id != application_id
+            or locked_assignment.committee_id != access.committee_id
+            or locked_assignment.status != "IN_EVALUATION"
+        ):
+            raise ValueError(
+                "Committee assignment is not editable"
+            )
+
+        # The reviewer cannot change an AI evaluation
+        # after submitting the official report.
+        ensure_evaluation_draft_edit_allowed(
+            db,
+            committee_assignment_id=access.assignment_id,
+            reviewer_id=reviewer_id,
         )
 
         # 2. Lock the artifact before reading its version.

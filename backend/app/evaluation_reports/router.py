@@ -31,6 +31,7 @@ from app.evaluation_reports.service import (
     reviewer_scoring_is_complete,
     submit_evaluation_report,
     update_evaluation_report,
+    EvaluationReportSubmissionConflict
 )
 from app.users.models import User
 
@@ -424,17 +425,19 @@ def submit_my_evaluation_report(
             detail="All active criteria must be scored before submission",
         )
 
-    # Refresh the score before final submission.
-    report.weighted_score = calculate_reviewer_weighted_score(
-        db=db,
-        committee_application_id=assignment.id,
-        reviewer_id=current_reviewer.id,
-    )
+    # The service recalculates scores under the
+    # shared assignment lock.
+    try:
+        return submit_evaluation_report(
+            db=db,
+            report=report,
+        )
 
-    return submit_evaluation_report(
-        db=db,
-        report=report,
-    )
+    except EvaluationReportSubmissionConflict as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
     
 @router.get(
     "/{committee_id}/applications/"

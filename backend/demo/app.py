@@ -6,6 +6,7 @@ from ai_review import candidate_ai_review_page
 from academic_matching import candidate_academic_matching_page
 
 from committee_review import committee_ai_review_page
+from evaluation_review import committee_evaluation_review_page
 
 API_URL = "http://127.0.0.1:8000"
 
@@ -1703,6 +1704,18 @@ def reviewer_dashboard():
                 assignment_status=assignment_status,
             )
 
+        with st.expander(
+            "AI Academic Evaluation & Human Review",
+            expanded=False,
+        ):
+            committee_evaluation_review_page(
+                api_request=api_request,
+                display_api_error=display_api_error,
+                application_id=int(
+                    selected_assignment["application_id"]
+                ),
+                assignment_status=assignment_status,
+            )
         st.divider()
 
     # The existing evaluation scoring workflow is only

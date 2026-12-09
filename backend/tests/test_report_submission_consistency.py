@@ -35,7 +35,9 @@ class TestReportSubmissionConsistency(unittest.TestCase):
         )
 
         self.patchers = [
-            patch(f"{ROUTER}.validate_report_reviewer"),
+            patch(
+                f"{ROUTER}.validate_report_reviewer"
+            ),
             patch(
                 f"{ROUTER}.get_evaluation_committee_by_id",
                 return_value=SimpleNamespace(
@@ -56,16 +58,21 @@ class TestReportSubmissionConsistency(unittest.TestCase):
                 return_value=True,
             ),
             patch(
-                f"{ROUTER}.calculate_reviewer_weighted_score",
-                return_value=Decimal("85.00"),
+                f"{ROUTER}.submit_evaluation_report",
+                return_value=self.report,
             ),
-            patch(f"{ROUTER}.submit_evaluation_report"),
         ]
 
-        self.mocks = [p.start() for p in self.patchers]
+        self.mocks = [
+            patcher.start()
+            for patcher in self.patchers
+        ]
 
-        for p in self.patchers:
-            self.addCleanup(p.stop)
+        for patcher in self.patchers:
+            self.addCleanup(patcher.stop)
+
+        self.mock_scoring_complete = self.mocks[4]
+        self.mock_submit = self.mocks[5]
 
     def submit(self):
         return submit_my_evaluation_report(
@@ -76,47 +83,65 @@ class TestReportSubmissionConsistency(unittest.TestCase):
             current_reviewer=self.reviewer,
         )
 
-    def test_submission_recalculates_weighted_score(self):
-        self.submit()
+    def test_router_delegates_submission_to_service(self):
+        result = self.submit()
 
-        self.assertEqual(
-            self.report.weighted_score,
-            Decimal("85.00"),
-        )
+        self.assertIs(result, self.report)
 
-        self.mocks[5].assert_called_once_with(
+        self.mock_scoring_complete.assert_called_once_with(
             db=self.db,
+            committee_id=10,
             committee_application_id=25,
             reviewer_id=1,
         )
 
-        self.mocks[6].assert_called_once_with(
+        self.mock_submit.assert_called_once_with(
             db=self.db,
             report=self.report,
         )
 
-    def test_incomplete_scores_block_submission(self):
-        self.mocks[4].return_value = False
-
-        with self.assertRaises(HTTPException) as context:
-            self.submit()
-
-        self.assertEqual(context.exception.status_code, 409)
+        # The router no longer recalculates the score.
+        # The submission service owns that responsibility.
         self.assertEqual(
             self.report.weighted_score,
             Decimal("60.00"),
         )
-        self.mocks[6].assert_not_called()
+
+    def test_incomplete_scores_block_submission(self):
+        self.mock_scoring_complete.return_value = False
+
+        with self.assertRaises(
+            HTTPException
+        ) as context:
+            self.submit()
+
+        self.assertEqual(
+            context.exception.status_code,
+            409,
+        )
+
+        self.assertEqual(
+            self.report.weighted_score,
+            Decimal("60.00"),
+        )
+
+        self.mock_submit.assert_not_called()
 
     def test_invalid_assignment_status_blocks_submission(self):
         self.assignment.status = "COMPLETED"
 
-        with self.assertRaises(HTTPException) as context:
+        with self.assertRaises(
+            HTTPException
+        ) as context:
             self.submit()
 
-        self.assertEqual(context.exception.status_code, 409)
-        self.mocks[5].assert_not_called()
-        self.mocks[6].assert_not_called()
+        self.assertEqual(
+            context.exception.status_code,
+            409,
+        )
+
+        self.mock_scoring_complete.assert_not_called()
+        self.mock_submit.assert_not_called()
 
 
 if __name__ == "__main__":
