@@ -2,6 +2,9 @@
 import requests
 import streamlit as st
 
+from demo.evaluation_edit_form import (
+    build_evaluation_edit_payload,
+)
 
 def evaluation_base_url(application_id: int) -> str:
     if application_id <= 0:
@@ -170,6 +173,12 @@ def committee_evaluation_review_page(
 
     st.subheader("AI Academic Evaluation")
 
+    success_key = f"evaluation_edit_success_{application_id}"
+    success_message = st.session_state.pop(success_key, None)
+
+    if success_message:
+        st.success(success_message)
+
     st.info(
         "AI assessments are advisory. Human reviewers "
         "remain responsible for evaluation decisions."
@@ -337,7 +346,295 @@ def committee_evaluation_review_page(
                 st.markdown("**After**")
                 st.json(event["after_json"])
 
+    # This call must be aligned with "with history_tab".
+    # It must NOT be inside any tab or event loop.
+    _render_evaluation_edit_form(
+        api_request=api_request,
+        display_api_error=display_api_error,
+        application_id=application_id,
+        artifact_id=artifact_id,
+        assignment_status=assignment_status,
+        reviewed=reviewed,
+        reviewed_section=reviewed_section,
+        state_key=state_key,
+    )
+
     st.caption(
         "The original AI-generated evaluation is preserved. "
         "Reviewed content is reconstructed from audited edits."
     )
+
+
+
+def _check_evaluation_edit_eligibility(
+    *,
+    api_request,
+    committee_id: int,
+    assignment_id: int,
+    assignment_status: str,
+) -> tuple[bool, str]:
+    """
+    Check the current reviewer's official report state.
+
+    This is only a UI eligibility check.
+    FastAPI remains the final authority for edits.
+    """
+
+    if assignment_status != "IN_EVALUATION":
+        return False, "The assignment is not under evaluation."
+
+    endpoint = (
+        f"/evaluation-committees/{committee_id}"
+        f"/applications/{assignment_id}/reports/me"
+    )
+
+    try:
+        response = api_request(
+            "GET",
+            endpoint,
+            timeout=20,
+        )
+
+        if response.status_code == 404:
+            return True, ""
+
+        if response.status_code != 200:
+            return (
+                False,
+                "Could not verify official report status.",
+            )
+
+        report = response.json()
+        status = report.get("status")
+
+        if status == "SUBMITTED":
+            return (
+                False,
+                "Your official evaluation report has "
+                "already been submitted. Further AI "
+                "draft corrections are locked.",
+            )
+
+        if status == "DRAFT":
+            return True, ""
+
+        return False, "Unknown official report status."
+
+    except (requests.RequestException, ValueError, TypeError):
+        return (
+            False,
+            "Could not verify editing eligibility.",
+        )
+
+def _render_evaluation_edit_form(
+    *,
+    api_request,
+    display_api_error,
+    application_id: int,
+    artifact_id: int,
+    assignment_status: str,
+    reviewed: dict,
+    reviewed_section: dict,
+    state_key: str,
+) -> None:
+    """
+    Allow an eligible reviewer to correct one criterion.
+
+    Uses the existing FastAPI endpoint and reloads
+    original/reviewed/history after a successful save.
+    """
+
+    draft = reviewed["evaluation_draft"]
+
+    committee_id = int(draft["committee_id"])
+    assignment_id = int(draft["committee_assignment_id"])
+    criterion_id = int(reviewed_section["criterion_id"])
+    current_version = int(reviewed["current_version"])
+
+    st.divider()
+    st.markdown("### Human Evaluation Correction")
+
+    st.caption(
+        f"Criterion #{criterion_id} | "
+        f"Current review version: {current_version}"
+    )
+
+    editable, reason_locked = (
+        _check_evaluation_edit_eligibility(
+            api_request=api_request,
+            committee_id=committee_id,
+            assignment_id=assignment_id,
+            assignment_status=assignment_status,
+        )
+    )
+
+    if reviewed.get("status") not in {
+        "REVIEW_REQUIRED",
+        "IN_REVIEW",
+    }:
+        editable = False
+        reason_locked = "This AI artifact is not editable."
+
+    if not editable:
+        st.info(reason_locked)
+        return
+
+    st.info(
+        "AI assessments are advisory. Corrections "
+        "are recorded with the reviewer's identity, "
+        "reason and before/after content."
+    )
+
+    # Include the version and criterion in widget keys
+    # to avoid carrying old edits into a new revision.
+    form_key = (
+        f"evaluation_edit_{application_id}_"
+        f"{artifact_id}_{criterion_id}_{current_version}"
+    )
+
+    def as_lines(field: str) -> str:
+        return "\n".join(
+            reviewed_section.get(field) or []
+        )
+
+    with st.form(key=form_key):
+        assessment = st.text_area(
+            "Assessment",
+            value=reviewed_section.get("assessment") or "",
+            height=130,
+        )
+
+        strengths = st.text_area(
+            "Strengths (one per line)",
+            value=as_lines("strengths"),
+            height=90,
+        )
+
+        weaknesses = st.text_area(
+            "Weaknesses (one per line)",
+            value=as_lines("weaknesses"),
+            height=90,
+        )
+
+        missing_information = st.text_area(
+            "Missing information (one per line)",
+            value=as_lines("missing_information"),
+            height=90,
+        )
+
+        uncertainty = st.text_area(
+            "Uncertainty",
+            value=reviewed_section.get("uncertainty") or "",
+            height=90,
+        )
+
+        reason = st.text_area(
+            "Reason for correction (required)",
+            value="",
+            height=90,
+        )
+
+        submitted = st.form_submit_button(
+            "Save Human Correction",
+            type="primary",
+        )
+
+    if not submitted:
+        return
+
+    try:
+        payload = build_evaluation_edit_payload(
+            criterion_id=criterion_id,
+            expected_version=current_version,
+            assessment=assessment,
+            strengths=strengths,
+            weaknesses=weaknesses,
+            missing_information=missing_information,
+            uncertainty=uncertainty,
+            reason=reason,
+        )
+
+    except ValueError as exc:
+        st.error(str(exc))
+        return
+
+    base = evaluation_base_url(application_id)
+    detail = f"{base}/{artifact_id}"
+
+    try:
+        response = api_request(
+            "POST",
+            f"{detail}/edits",
+            json=payload,
+            timeout=30,
+        )
+
+        if response.status_code == 409:
+            st.warning(
+                "The correction was rejected because "
+                "the report is locked or the review "
+                "version has changed. Reload the evaluation."
+            )
+            display_api_error(response)
+            return
+
+        if response.status_code not in (200, 201):
+            display_api_error(response)
+            return
+
+        # A successful edit is committed by FastAPI.
+        # Fetch a fresh, internally consistent view.
+        fresh = {}
+
+        for name, endpoint in (
+            ("original", detail),
+            ("reviewed", f"{detail}/reviewed"),
+            ("history", f"{detail}/history"),
+        ):
+            refreshed_response = api_request(
+                "GET",
+                endpoint,
+                timeout=20,
+            )
+
+            if refreshed_response.status_code != 200:
+                display_api_error(refreshed_response)
+                st.session_state.pop(state_key, None)
+                st.warning(
+                    "The correction was saved, but "
+                    "refreshing the evaluation failed. "
+                    "Use Load Evaluation again."
+                )
+                return
+
+            fresh[name] = refreshed_response.json()
+
+        validate_evaluation_responses(
+            application_id=application_id,
+            artifact_id=artifact_id,
+            **fresh,
+        )
+
+        st.session_state[state_key] = {
+            "artifact_id": artifact_id,
+            **fresh,
+        }
+
+        st.session_state[
+            f"evaluation_edit_success_{application_id}"
+        ] = "Human correction saved and audit history updated."
+
+        st.rerun()
+
+    except (
+        requests.RequestException,
+        ValueError,
+        TypeError,
+        KeyError,
+    ):
+        st.session_state.pop(state_key, None)
+        st.error(
+            "The request or subsequent refresh could "
+            "not be verified. Reload the evaluation "
+            "before attempting another correction."
+        )
