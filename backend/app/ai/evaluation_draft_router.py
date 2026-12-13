@@ -75,7 +75,31 @@ from app.ai.services.evaluation_draft_edit_eligibility_service import (
     EvaluationDraftEditLockedError,
 )
 
+from typing import Literal
+from threading import Lock
+
+from fastapi import Query
+from fastapi.responses import Response
+
+from app.ai.services.evaluation_export_service import (
+    build_evaluation_export_data,
+)
+
+from app.ai.services.evaluation_docx_service import (
+    generate_evaluation_docx,
+    evaluation_docx_filename,
+    DOCX_MIME_TYPE,
+)
+
+from app.ai.services.evaluation_pdf_service import (
+    generate_evaluation_pdf,
+    evaluation_pdf_filename,
+    PDF_MIME_TYPE,
+)
+
 logger = logging.getLogger(__name__)
+
+_pdf_export_lock = Lock()
 
 router = APIRouter(
     prefix="/ai/committee/applications",
@@ -633,3 +657,173 @@ def read_evaluation_draft_edit_history(
         "total_edits": result.total_edits,
         "events": result.events,
     }
+
+@router.get(
+    "/{application_id}/evaluation-drafts/"
+    "{artifact_id}/export/{export_format}",
+    response_class=Response,
+)
+def export_evaluation_draft(
+    application_id: int,
+    artifact_id: int,
+    export_format: Literal["docx", "pdf"],
+    expected_version: int = Query(..., ge=1),
+    db: Session = Depends(get_db),
+    current_reviewer: User = Depends(reviewer_access),
+):
+    """
+    Export a saved AI-assisted academic evaluation.
+
+    The report includes the validated reviewed draft,
+    academic metadata, evidence references, audit
+    history and AI provenance.
+
+    No AI model calls, permanent server files or
+    database modifications are required.
+    """
+
+    if application_id <= 0 or artifact_id <= 0:
+
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid application or artifact ID",
+        )
+
+    # 1. Authorize and reconstruct the evaluation.
+
+    try:
+
+        data = build_evaluation_export_data(
+            db,
+            application_id=application_id,
+            artifact_id=artifact_id,
+            reviewer_id=current_reviewer.id,
+            reviewer_role=current_reviewer.role.code,
+            include_metadata=True,
+        )
+
+    except CommitteeMatchingAccessDenied as exc:
+
+        raise HTTPException(
+            status_code=404,
+            detail="Committee application not found",
+        ) from exc
+
+    except EvaluationDraftNotFound as exc:
+
+        raise HTTPException(
+            status_code=404,
+            detail="Evaluation draft not found",
+        ) from exc
+
+    except (
+        EvaluationDraftInvalid,
+        EvaluationDraftHistoryError,
+    ) as exc:
+
+        logger.warning(
+            "Evaluation export rejected: "
+            "application_id=%s, artifact_id=%s, "
+            "error_type=%s",
+            application_id,
+            artifact_id,
+            type(exc).__name__,
+        )
+
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Evaluation data or audit history "
+                "is inconsistent. Reload the evaluation."
+            ),
+        ) from exc
+
+    except Exception as exc:
+
+        logger.exception(
+            "Could not prepare evaluation export: "
+            "application_id=%s, artifact_id=%s",
+            application_id,
+            artifact_id,
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Could not prepare evaluation export",
+        ) from exc
+
+    # 2. Require complete academic metadata.
+
+    if data.metadata is None:
+
+        raise HTTPException(
+            status_code=409,
+            detail="Academic export metadata is unavailable",
+        )
+
+    # 3. Prevent exporting an unexpected version.
+
+    if data.current_version != expected_version:
+
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Evaluation draft version conflict. "
+                "Reload the latest reviewed draft "
+                "before exporting."
+            ),
+        )
+
+    # 4. Generate the requested document in memory.
+
+    try:
+
+        if export_format == "docx":
+
+            content = generate_evaluation_docx(data)
+
+            filename = evaluation_docx_filename(data)
+
+            media_type = DOCX_MIME_TYPE
+
+        else:
+
+            with _pdf_export_lock:
+
+                content = generate_evaluation_pdf(data)
+
+            filename = evaluation_pdf_filename(data)
+
+            media_type = PDF_MIME_TYPE
+
+    except Exception as exc:
+
+        logger.exception(
+            "Evaluation document generation failed: "
+            "application_id=%s, artifact_id=%s, format=%s",
+            application_id,
+            artifact_id,
+            export_format,
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Could not generate evaluation document",
+        ) from exc
+
+    # 5. Return the confidential document.
+
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="{filename}"'
+            ),
+            "Cache-Control": "no-store, private",
+            "X-Content-Type-Options": "nosniff",
+            "X-Evaluation-Version": str(
+                data.current_version
+            ),
+        },
+    )

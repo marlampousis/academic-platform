@@ -108,7 +108,7 @@ def add_metadata_table(document, rows):
         ).bold = True
 
         cells[1].text = str(value)
-        
+
         for cell in cells:
             for paragraph in cell.paragraphs:
                 paragraph.paragraph_format.space_before = Pt(0)
