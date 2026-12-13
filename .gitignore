@@ -51,3 +51,6 @@ backend/ai_benchmark/results/
 # Frontend dependencies and generated output
 node_modules/
 .next/
+
+# Locally generated evaluation reports
+/backend/local_exports/
