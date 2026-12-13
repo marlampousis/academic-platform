@@ -36,6 +36,14 @@ from evaluation_concurrency_fixture import (
 
 from test_ai_extraction_api import auth_headers
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+
+from sqlalchemy import text as sql_text
+
+from app.ai.services.evaluation_draft_retrieval_service import (
+    get_saved_evaluation_draft,
+)
 
 ROUTER = "app.ai.evaluation_draft_router"
 
@@ -729,6 +737,337 @@ class TestEvaluationExportAPI(unittest.TestCase):
                     "Could not generate evaluation document",
                 )
 
+    # API-17: Correction commits during export reconstruction.
+
+    def test_concurrent_correction_during_export(self):
+
+        with evaluation_concurrency_fixture() as fixture:
+
+            before = self.snapshot(fixture)
+
+            artifact_read = Event()
+            correction_committed = Event()
+
+            connection_ids = {}
+
+            retrieval_target = (
+                "app.ai.services."
+                "evaluation_export_service."
+                "get_saved_evaluation_draft"
+            )
+
+            def paused_retrieval(db, **kwargs):
+
+                saved = get_saved_evaluation_draft(
+                    db,
+                    **kwargs,
+                )
+
+                connection_ids["export"] = (
+                    db.execute(
+                        sql_text("SELECT pg_backend_pid()")
+                    ).scalar_one()
+                )
+
+                artifact_read.set()
+
+                if not correction_committed.wait(
+                    timeout=10
+                ):
+
+                    raise TimeoutError(
+                        "Concurrent correction did not commit"
+                    )
+
+                return saved
+
+            def concurrent_correction():
+
+                if not artifact_read.wait(timeout=10):
+
+                    raise TimeoutError(
+                        "Export did not retrieve the artifact"
+                    )
+
+                try:
+
+                    with TestSessionLocal() as db:
+
+                        db.execute(
+                            sql_text(
+                                "SET LOCAL lock_timeout = '5s'"
+                            )
+                        )
+
+                        connection_ids["correction"] = (
+                            db.execute(
+                                sql_text(
+                                    "SELECT pg_backend_pid()"
+                                )
+                            ).scalar_one()
+                        )
+
+                        save_evaluation_criterion_edit(
+                            db,
+                            application_id=fixture[
+                                "application_id"
+                            ],
+                            artifact_id=fixture[
+                                "evaluation_artifact_id"
+                            ],
+                            reviewer_id=fixture[
+                                "reviewer_id"
+                            ],
+                            reviewer_role="REVIEWER",
+                            request=make_edit_request(
+                                criterion_id=fixture[
+                                    "criterion_id"
+                                ],
+                                label="EXPORT-RACE",
+                                expected_version=1,
+                            ),
+                        )
+
+                finally:
+
+                    correction_committed.set()
+
+            with isolated_api_client() as (client, db):
+
+                with patch(
+                    retrieval_target,
+                    side_effect=paused_retrieval,
+                ):
+
+                    with ThreadPoolExecutor(
+                        max_workers=1
+                    ) as executor:
+
+                        future = executor.submit(
+                            concurrent_correction
+                        )
+
+                        response = self.download(
+                            client,
+                            fixture,
+                            "docx",
+                            version=1,
+                        )
+
+                        future.result(timeout=15)
+
+                # Separate PostgreSQL connections.
+
+                self.assertNotEqual(
+                    connection_ids["export"],
+                    connection_ids["correction"],
+                )
+
+                # The retrieved artifact was version 1,
+                # but the audit history now contains
+                # a committed version 2 correction.
+
+                self.assertEqual(
+                    response.status_code,
+                    409,
+                    response.text,
+                )
+
+                self.assertNotIn(
+                    "content-disposition",
+                    response.headers,
+                )
+
+            after = self.snapshot(fixture)
+
+            self.assertEqual(after["version"], 2)
+
+            self.assertEqual(
+                len(after["events"]),
+                1,
+            )
+
+            self.assertEqual(
+                before["payload"],
+                after["payload"],
+            )
+
+            self.assertEqual(
+                before["run_ids"],
+                after["run_ids"],
+            )
+
+            self.assertEqual(
+                before["report_status"],
+                after["report_status"],
+            )
+
+            # Reloading the latest version must allow
+            # a valid export after the conflict.
+
+            with isolated_api_client() as (client, db):
+
+                response = self.download(
+                    client,
+                    fixture,
+                    "docx",
+                    version=2,
+                )
+
+                self.assert_download_headers(
+                    response,
+                    fixture,
+                    "docx",
+                    2,
+                )
+
+                text = read_docx(response.content)
+
+                self.assertIn(
+                    "Review EXPORT-RACE:",
+                    text,
+                )
+
+                self.assertIn(
+                    "S06 concurrency test EXPORT-RACE.",
+                    text,
+                )
+
+            self.assertEqual(
+                self.snapshot(fixture),
+                after,
+            )
+
+    # API-18: Correction commits after snapshot preparation.
+
+    def test_prepared_export_snapshot_remains_consistent(self):
+
+        from app.ai.services.evaluation_docx_service import (
+            generate_evaluation_docx,
+        )
+
+        with evaluation_concurrency_fixture() as fixture:
+
+            before = self.snapshot(fixture)
+
+            def render_after_correction(data):
+
+                self.assertEqual(
+                    data.current_version,
+                    1,
+                )
+
+                self.assertEqual(
+                    data.total_edits,
+                    0,
+                )
+
+                # Commit a correction using a separate
+                # PostgreSQL session after the export
+                # snapshot has already been prepared.
+
+                self.save_correction(fixture)
+
+                # Render the original validated snapshot.
+
+                return generate_evaluation_docx(data)
+
+            with isolated_api_client() as (client, db):
+
+                with patch(
+                    f"{ROUTER}.generate_evaluation_docx",
+                    side_effect=render_after_correction,
+                ):
+
+                    response = self.download(
+                        client,
+                        fixture,
+                        "docx",
+                        version=1,
+                    )
+
+                self.assert_download_headers(
+                    response,
+                    fixture,
+                    "docx",
+                    1,
+                )
+
+                text = read_docx(response.content)
+
+                self.assertIn(
+                    "No human corrections have been recorded.",
+                    text,
+                )
+
+                self.assertNotIn(
+                    "Review EXPORT:",
+                    text,
+                )
+
+            after = self.snapshot(fixture)
+
+            self.assertEqual(
+                after["version"],
+                2,
+            )
+
+            self.assertEqual(
+                len(after["events"]),
+                1,
+            )
+
+            self.assertEqual(
+                before["payload"],
+                after["payload"],
+            )
+
+            self.assertEqual(
+                before["run_ids"],
+                after["run_ids"],
+            )
+
+            with isolated_api_client() as (client, db):
+
+                stale_response = self.download(
+                    client,
+                    fixture,
+                    "docx",
+                    version=1,
+                )
+
+                self.assertEqual(
+                    stale_response.status_code,
+                    409,
+                )
+
+                current_response = self.download(
+                    client,
+                    fixture,
+                    "docx",
+                    version=2,
+                )
+
+                self.assert_download_headers(
+                    current_response,
+                    fixture,
+                    "docx",
+                    2,
+                )
+
+                text = read_docx(
+                    current_response.content
+                )
+
+                self.assertIn(
+                    "Review EXPORT:",
+                    text,
+                )
+
+            self.assertEqual(
+                self.snapshot(fixture),
+                after,
+            )
 
 if __name__ == "__main__":
     unittest.main()

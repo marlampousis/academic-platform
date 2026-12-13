@@ -6,6 +6,11 @@ from demo.evaluation_edit_form import (
     build_evaluation_edit_payload,
 )
 
+from demo.evaluation_export import (
+    render_evaluation_exports,
+    clear_evaluation_exports,
+)
+
 def evaluation_base_url(application_id: int) -> str:
     if application_id <= 0:
         raise ValueError("Invalid application ID")
@@ -205,12 +210,14 @@ def committee_evaluation_review_page(
     # Never show an artifact for a different selection.
     if existing and existing.get("artifact_id") != artifact_id:
         st.session_state.pop(state_key, None)
+        clear_evaluation_exports(application_id)
 
     if st.button(
         "Load Evaluation",
         key=f"load_evaluation_{application_id}",
     ):
         st.session_state.pop(state_key, None)
+        clear_evaluation_exports(application_id)
 
         base = evaluation_base_url(application_id)
         detail = f"{base}/{artifact_id}"
@@ -357,6 +364,14 @@ def committee_evaluation_review_page(
         reviewed=reviewed,
         reviewed_section=reviewed_section,
         state_key=state_key,
+    )
+    
+    render_evaluation_exports(
+        api_request=api_request,
+        display_api_error=display_api_error,
+        application_id=application_id,
+        artifact_id=artifact_id,
+        current_version=reviewed["current_version"],
     )
 
     st.caption(
