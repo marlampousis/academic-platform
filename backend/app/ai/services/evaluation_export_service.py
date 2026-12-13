@@ -24,7 +24,10 @@ from app.ai.services.evaluation_draft_version_service import (
     EDIT_SOURCE,
     reconstruct_reviewed_evaluation_draft,
 )
-
+from app.ai.services.evaluation_export_metadata_service import (
+    EvaluationExportMetadata,
+    load_evaluation_export_metadata,
+)
 
 EXPORT_DISCLAIMER = (
     "This document contains an AI-assisted advisory "
@@ -69,6 +72,8 @@ class EvaluationExportData:
 
     audit_history: list[dict]
 
+    metadata: EvaluationExportMetadata | None = None
+
     disclaimer: str = EXPORT_DISCLAIMER
     summary_disclaimer: str = SUMMARY_DISCLAIMER
 
@@ -82,6 +87,7 @@ def build_evaluation_export_data(
     artifact_id: int,
     reviewer_id: int,
     reviewer_role: str,
+    include_metadata: bool = False,
 ) -> EvaluationExportData:
     """
     Build a validated, read-only evaluation export.
@@ -182,6 +188,14 @@ def build_evaluation_export_data(
         })
 
     # 6. Return the shared export data.
+    metadata = None
+
+    if include_metadata:
+
+        metadata = load_evaluation_export_metadata(
+            db,
+            access=access,
+        )
 
     return EvaluationExportData(
         artifact_id=saved.artifact_id,
@@ -219,6 +233,6 @@ def build_evaluation_export_data(
         reviewed_draft=(
             reviewed.draft.model_copy(deep=True)
         ),
-
+        metadata=metadata,
         audit_history=history,
     )

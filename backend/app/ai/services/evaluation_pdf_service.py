@@ -142,7 +142,7 @@ def create_styles():
             leading=25,
             alignment=TA_CENTER,
             textColor=PRIMARY_COLOR,
-            spaceAfter=12,
+            spaceAfter=10,
         ),
         ParagraphStyle(
             name="EvaluationSubtitle",
@@ -151,7 +151,7 @@ def create_styles():
             leading=15,
             alignment=TA_CENTER,
             textColor=SECONDARY_COLOR,
-            spaceAfter=14,
+            spaceAfter=10,
         ),
         ParagraphStyle(
             name="EvaluationHeading",
@@ -159,8 +159,8 @@ def create_styles():
             fontSize=14,
             leading=18,
             textColor=PRIMARY_COLOR,
-            spaceBefore=14,
-            spaceAfter=8,
+            spaceBefore=10,
+            spaceAfter=6,
             keepWithNext=True,
         ),
         ParagraphStyle(
@@ -169,7 +169,7 @@ def create_styles():
             fontSize=11,
             leading=15,
             textColor=PRIMARY_COLOR,
-            spaceBefore=8,
+            spaceBefore=6,
             spaceAfter=6,
             keepWithNext=True,
         ),
@@ -177,8 +177,8 @@ def create_styles():
             name="EvaluationBody",
             fontName=FONT_REGULAR,
             fontSize=10,
-            leading=14,
-            spaceAfter=6,
+            leading=13,
+            spaceAfter=4,
             splitLongWords=True,
         ),
         ParagraphStyle(
@@ -188,7 +188,7 @@ def create_styles():
             leading=14,
             leftIndent=12,
             firstLineIndent=-8,
-            spaceAfter=4,
+            spaceAfter=3,
             splitLongWords=True,
         ),
         ParagraphStyle(
@@ -197,7 +197,9 @@ def create_styles():
             fontSize=9,
             leading=13,
             textColor=SECONDARY_COLOR,
-            spaceAfter=10,
+            spaceAfter=6,
+            allowWidows=0,
+            allowOrphans=0,
         ),
     ]
 
@@ -321,6 +323,7 @@ def add_metadata(
     story.append(Spacer(1, 6))
 
 
+
 def add_evaluation_metadata(
     story,
     styles,
@@ -333,33 +336,74 @@ def add_evaluation_metadata(
         "1. Evaluation information",
     )
 
+    rows = []
+
+    if data.metadata is not None:
+
+        metadata = data.metadata
+
+        rows.extend([
+            (
+                "Candidate",
+                metadata.candidate_full_name,
+            ),
+            (
+                "Academic position",
+                metadata.position_title,
+            ),
+            (
+                "Field of study",
+                metadata.field_of_study,
+            ),
+            (
+                "Institution",
+                metadata.institution_name,
+            ),
+            (
+                "Department",
+                metadata.department_name,
+            ),
+            (
+                "Evaluation committee",
+                metadata.committee_name,
+            ),
+            (
+                "Exporting reviewer",
+                metadata.reviewer_full_name,
+            ),
+        ])
+
+    rows.extend([
+        ("Application ID", data.application_id),
+        ("Committee ID", data.committee_id),
+        (
+            "Committee assignment ID",
+            data.committee_assignment_id,
+        ),
+        (
+            "Evaluation artifact ID",
+            data.artifact_id,
+        ),
+        (
+            "Original version",
+            data.original_version,
+        ),
+        (
+            "Current review version",
+            data.current_version,
+        ),
+        ("Human corrections", data.total_edits),
+        ("Artifact status", data.artifact_status),
+        ("Exported by reviewer", data.exported_by),
+        ("Export timestamp (UTC)", data.exported_at),
+        ("Document status", "ADVISORY"),
+    ])
+
     add_metadata(
         story,
         styles,
-        [
-            ("Application ID", data.application_id),
-            ("Committee ID", data.committee_id),
-            (
-                "Committee assignment ID",
-                data.committee_assignment_id,
-            ),
-            (
-                "Evaluation artifact ID",
-                data.artifact_id,
-            ),
-            ("Original version", data.original_version),
-            (
-                "Current review version",
-                data.current_version,
-            ),
-            ("Human corrections", data.total_edits),
-            ("Artifact status", data.artifact_status),
-            ("Exported by reviewer", data.exported_by),
-            ("Export timestamp (UTC)", data.exported_at),
-            ("Document status", "ADVISORY"),
-        ],
+        rows,
     )
-
 
 def add_original_summary(
     story,

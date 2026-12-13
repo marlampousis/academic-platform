@@ -37,7 +37,14 @@ def configure_document(document):
     normal.font.name = "Arial"
     normal.font.size = Pt(11)
 
-    normal.paragraph_format.space_after = Pt(6)
+    normal.paragraph_format.space_after = Pt(4)
+    normal.paragraph_format.line_spacing = 1.0
+
+    for name in ("Heading 1", "Heading 2", "Heading 3"):
+        paragraph_format = document.styles[name].paragraph_format
+        paragraph_format.space_before = Pt(10)
+        paragraph_format.space_after = Pt(5)
+        paragraph_format.keep_with_next = True
 
     for name in (
         "Title",
@@ -101,9 +108,17 @@ def add_metadata_table(document, rows):
         ).bold = True
 
         cells[1].text = str(value)
+        
+        for cell in cells:
+            for paragraph in cell.paragraphs:
+                paragraph.paragraph_format.space_before = Pt(0)
+                paragraph.paragraph_format.space_after = Pt(2)
+                paragraph.paragraph_format.line_spacing = 1.0
 
-    document.add_paragraph()
-
+    spacer = document.add_paragraph()
+    spacer.paragraph_format.space_after = Pt(2)
+    spacer.paragraph_format.space_before = Pt(0)
+    spacer.paragraph_format.line_spacing = Pt(4)
 
 def add_labelled_text(document, label, value):
 
@@ -149,35 +164,73 @@ def add_evaluation_metadata(document, data):
         level=1,
     )
 
+    rows = []
+
+    if data.metadata is not None:
+
+        metadata = data.metadata
+
+        rows.extend([
+            (
+                "Candidate",
+                metadata.candidate_full_name,
+            ),
+            (
+                "Academic position",
+                metadata.position_title,
+            ),
+            (
+                "Field of study",
+                metadata.field_of_study,
+            ),
+            (
+                "Institution",
+                metadata.institution_name,
+            ),
+            (
+                "Department",
+                metadata.department_name,
+            ),
+            (
+                "Evaluation committee",
+                metadata.committee_name,
+            ),
+            (
+                "Exporting reviewer",
+                metadata.reviewer_full_name,
+            ),
+        ])
+
+    rows.extend([
+        ("Application ID", data.application_id),
+        ("Committee ID", data.committee_id),
+        (
+            "Committee assignment ID",
+            data.committee_assignment_id,
+        ),
+        (
+            "Evaluation artifact ID",
+            data.artifact_id,
+        ),
+        (
+            "Original version",
+            data.original_version,
+        ),
+        (
+            "Current review version",
+            data.current_version,
+        ),
+        ("Human corrections", data.total_edits),
+        ("Artifact status", data.artifact_status),
+        ("Exported by reviewer", data.exported_by),
+        ("Export timestamp (UTC)", data.exported_at),
+        ("Document status", "ADVISORY"),
+    ])
+
     add_metadata_table(
         document,
-        [
-            ("Application ID", data.application_id),
-            ("Committee ID", data.committee_id),
-            (
-                "Committee assignment ID",
-                data.committee_assignment_id,
-            ),
-            (
-                "Evaluation artifact ID",
-                data.artifact_id,
-            ),
-            (
-                "Original version",
-                data.original_version,
-            ),
-            (
-                "Current review version",
-                data.current_version,
-            ),
-            ("Human corrections", data.total_edits),
-            ("Artifact status", data.artifact_status),
-            ("Exported by reviewer", data.exported_by),
-            ("Export timestamp (UTC)", data.exported_at),
-            ("Document status", "ADVISORY"),
-        ],
+        rows,
     )
-
 
 def add_original_summary(document, data):
 
