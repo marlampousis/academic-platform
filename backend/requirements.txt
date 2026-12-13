@@ -46,3 +46,4 @@ websockets==16.0
 langchain==1.4.7
 langchain-core==1.7.0
 langchain-google-genai==4.4.2
+reportlab==5.1.3
