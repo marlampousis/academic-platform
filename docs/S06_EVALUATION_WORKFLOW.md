@@ -63,7 +63,7 @@ The implementation preserves the original AI-generated assessment and records hu
 
 Each correction includes the reviewer identity, affected criterion, previous content, revised content, correction reason, timestamp and version transition.
 
-AI-generated reports explicitly distinguish candidate-submitted academic claims from independently verified evidence.
+AI-generated reports identify candidate-submitted academic claims, highlight uncertainty and indicate where independent verification is required. The platform does not independently certify the authenticity of academic credentials.
 
 The system does not autonomously determine candidate suitability, submit official evaluation reports or make recruitment decisions.
 
@@ -131,7 +131,9 @@ The final PostgreSQL cleanup verification confirmed zero remaining records in th
 - Export requests validate the requested evaluation version.
 - Confidential documents are not intended for public distribution.
 - Logout clears Streamlit session state.
-- Manual account-switch acceptance testing must be confirmed before final security acceptance.
+- Manual account-switch acceptance testing was successfully completed on 16 December 2026.
+- Previously prepared evaluation documents were not displayed after switching reviewer accounts or returning to the original reviewer account.
+- Fresh document preparation is required following a new login and evaluation retrieval.
 - Logout does not independently revoke previously issued JWTs.
 - Previously downloaded documents remain under the user's control.
 - PDF rendering depends on suitable Unicode fonts being available.
@@ -156,6 +158,98 @@ The final PostgreSQL cleanup verification confirmed zero remaining records in th
 
 Sprint S06 establishes an AI-assisted academic evaluation workflow that emphasizes transparency, traceability, evidence integrity and human oversight.
 
-The implementation and automated validation are complete. Final manual account-switch acceptance remains to be confirmed.
+The implementation, automated regression testing, PostgreSQL concurrency validation, document export verification and final manual session isolation acceptance have been completed successfully.
+
+The platform preserves the original AI-generated assessment, supports auditable human corrections and provides version-controlled academic evaluation documents without replacing official committee decisions.
 
 Further development should focus on the remaining platform workflows, overall system integration, experimental evaluation and thesis documentation rather than expanding the scope of the completed evaluation module.
+
+## 13. Final manual acceptance validation
+
+Validation date: 16 December 2026
+
+Result: PASSED
+
+Manual session isolation validation was performed using two existing reviewer accounts through the Streamlit interface.
+
+13.1. Validation scenario
+
+Authentication as the original authorized reviewer.
+
+Retrieval of Committee 3, Application 3 and Evaluation Artifact 16.
+
+Confirmation of reviewed version 3 and two existing human corrections.
+
+Successful preparation of a DOCX evaluation document.
+
+Confirmation that the Download DOCX button was displayed.
+
+Logout without downloading the prepared document.
+
+Authentication as a different reviewer.
+
+Confirmation that the previously prepared document was not displayed in the second reviewer's session.
+
+Confirmation that further AI draft corrections were locked for the reviewer whose official evaluation report had already been submitted.
+
+Logout and authentication as the original reviewer.
+
+Successful retrieval of the existing evaluation.
+
+Confirmation that the previously prepared document and correction reason were no longer displayed and that fresh document preparation was required.
+
+13.2. Validation results
+
+Validation criterion
+
+Result
+
+Reviewer authentication
+
+Passed
+
+Evaluation artifact retrieval
+
+Passed
+
+Evaluation version preservation
+
+Passed
+
+Human correction count preservation
+
+Passed
+
+DOCX preparation
+
+Passed
+
+Logout behaviour
+
+Passed
+
+Account-switch export-state isolation
+
+Passed
+
+Post-submission correction restrictions
+
+Passed
+
+Correction form state reset
+
+Passed
+
+Fresh document preparation requirement
+
+Passed
+
+The evaluation retained reviewed version 3 and two existing human corrections throughout the observed acceptance scenario.
+
+This validation confirms the expected user-interface session isolation and export-state reset behaviour for the tested account-switch scenario. It does not establish JWT revocation, unauthorized-access protection for every endpoint or comprehensive production security certification.
+
+13.3. Sprint closure
+
+All planned S06 implementation tasks, automated regression tests, PostgreSQL concurrency tests, document export validations and the final manual session isolation acceptance scenario have been completed.
+
+S06 implementation and acceptance status: COMPLETED.
