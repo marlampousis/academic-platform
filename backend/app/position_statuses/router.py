@@ -1,3 +1,4 @@
+from app.auth.permissions import require_roles
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -83,6 +84,7 @@ def read_position_status(
     "/",
     response_model=PositionStatusRead,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_roles("SUPER_ADMIN"))],
 )
 def create_new_position_status(
     position_status_data: PositionStatusCreate,
@@ -108,6 +110,7 @@ def create_new_position_status(
 @router.put(
     "/{position_status_id}",
     response_model=PositionStatusRead,
+    dependencies=[Depends(require_roles("SUPER_ADMIN"))],
 )
 def edit_position_status(
     position_status_id: int,
@@ -135,6 +138,7 @@ def edit_position_status(
 @router.delete(
     "/{position_status_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_roles("SUPER_ADMIN"))],
 )
 def remove_position_status(
     position_status_id: int,

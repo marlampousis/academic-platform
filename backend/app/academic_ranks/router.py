@@ -1,3 +1,4 @@
+from app.auth.permissions import require_roles
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -58,6 +59,7 @@ def get_rank(
     "/",
     response_model=AcademicRankResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_roles("SUPER_ADMIN"))],
 )
 def create_rank(
     rank: AcademicRankCreate,
@@ -69,6 +71,7 @@ def create_rank(
 @router.put(
     "/{rank_id}",
     response_model=AcademicRankResponse,
+    dependencies=[Depends(require_roles("SUPER_ADMIN"))],
 )
 def update_rank(
     rank_id: int,
@@ -92,6 +95,7 @@ def update_rank(
 
 @router.delete(
     "/{rank_id}",
+    dependencies=[Depends(require_roles("SUPER_ADMIN"))],
 )
 def delete_rank(
     rank_id: int,

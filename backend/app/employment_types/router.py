@@ -1,3 +1,4 @@
+from app.auth.permissions import require_roles
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -83,6 +84,7 @@ def read_employment_type(
     "/",
     response_model=EmploymentTypeRead,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_roles("SUPER_ADMIN"))],
 )
 def create_new_employment_type(
     employment_type_data: EmploymentTypeCreate,
@@ -108,6 +110,7 @@ def create_new_employment_type(
 @router.put(
     "/{employment_type_id}",
     response_model=EmploymentTypeRead,
+    dependencies=[Depends(require_roles("SUPER_ADMIN"))],
 )
 def edit_employment_type(
     employment_type_id: int,
@@ -135,6 +138,7 @@ def edit_employment_type(
 @router.delete(
     "/{employment_type_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_roles("SUPER_ADMIN"))],
 )
 def remove_employment_type(
     employment_type_id: int,

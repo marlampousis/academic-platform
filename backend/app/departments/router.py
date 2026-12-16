@@ -1,3 +1,4 @@
+from app.auth.permissions import require_roles
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.departments.service import institution_exists
@@ -21,7 +22,8 @@ router = APIRouter(
 @router.post(
     "/",
     response_model=DepartmentRead,
-    status_code=status.HTTP_201_CREATED
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_roles("SUPER_ADMIN"))],
 )
 def create_new_department(
     department_data: DepartmentCreate,

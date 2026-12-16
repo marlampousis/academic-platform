@@ -1,3 +1,4 @@
+from app.auth.permissions import require_roles
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -94,6 +95,7 @@ def read_document_type(
     "/",
     response_model=DocumentTypeRead,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_roles("SUPER_ADMIN"))],
 )
 def create_new_document_type(
     document_type_data: DocumentTypeCreate,
@@ -119,6 +121,7 @@ def create_new_document_type(
 @router.put(
     "/{document_type_id}",
     response_model=DocumentTypeRead,
+    dependencies=[Depends(require_roles("SUPER_ADMIN"))],
 )
 def edit_document_type(
     document_type_id: int,
@@ -146,6 +149,7 @@ def edit_document_type(
 @router.delete(
     "/{document_type_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_roles("SUPER_ADMIN"))],
 )
 def remove_document_type(
     document_type_id: int,

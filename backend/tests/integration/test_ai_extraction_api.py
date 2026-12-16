@@ -21,6 +21,7 @@ from app.ai.services.extraction_service import AIExtractionError
 
 from db_setup import isolated_api_client
 
+from app.core.security import create_access_token
 
 CV_TEXT = (
     "Alex Morgan received a PhD in Computer Science "
@@ -48,11 +49,10 @@ def create_candidate(db):
 
 
 def auth_headers(user):
-    token = jwt.encode(
-        {"sub": str(user.id)},
-        settings.SECRET_KEY,
-        algorithm=settings.ALGORITHM,
+    token = create_access_token(
+        subject=str(user.id)
     )
+    
     return {"Authorization": f"Bearer {token}"}
 
 
