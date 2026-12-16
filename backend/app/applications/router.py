@@ -48,6 +48,8 @@ from app.email.templates import (
     missing_documents_email,
 )
 
+from app.auth.permissions import require_roles
+
 router = APIRouter(
     prefix="/applications",
     tags=["Applications"],
@@ -61,7 +63,9 @@ router = APIRouter(
 )
 def create_new_application(
     application_data: ApplicationCreate,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(
+        require_roles("CANDIDATE")
+    ),
     db: Session = Depends(get_db),
 ):
     position = get_position_by_id(
