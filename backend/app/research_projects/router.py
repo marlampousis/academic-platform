@@ -1,3 +1,4 @@
+from app.auth.profile_permissions import require_profile_read_access
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -90,14 +91,20 @@ def read_research_projects_by_profile(
     profile_id: int,
     skip: int = 0,
     limit: int = 20,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
+    require_profile_read_access(
+        db, profile_id, current_user
+    )
+
     return get_research_projects_by_profile_id(db, profile_id, skip, limit)
 
 
 @router.get("/{project_id}", response_model=ResearchProjectRead)
 def read_research_project(
     project_id: int,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     project = get_research_project_by_id(db, project_id)
@@ -107,6 +114,10 @@ def read_research_project(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Research project not found"
         )
+
+    require_profile_read_access(
+        db, project.profile_id, current_user
+    )
 
     return project
 

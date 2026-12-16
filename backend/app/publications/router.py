@@ -1,3 +1,4 @@
+from app.auth.profile_permissions import require_profile_read_access
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -91,14 +92,20 @@ def read_publications_by_profile(
     profile_id: int,
     skip: int = 0,
     limit: int = 20,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
+    require_profile_read_access(
+        db, profile_id, current_user
+    )
+
     return get_publications_by_profile_id(db, profile_id, skip, limit)
 
 
 @router.get("/{publication_id}", response_model=PublicationRead)
 def read_publication(
     publication_id: int,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     publication = get_publication_by_id(db, publication_id)
@@ -108,6 +115,10 @@ def read_publication(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Publication not found"
         )
+
+    require_profile_read_access(
+        db, publication.profile_id, current_user
+    )
 
     return publication
 

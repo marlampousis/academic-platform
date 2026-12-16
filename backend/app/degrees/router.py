@@ -1,3 +1,4 @@
+from app.auth.profile_permissions import require_profile_read_access
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -87,8 +88,13 @@ def read_degrees_by_profile(
     profile_id: int,
     skip: int = 0,
     limit: int = 20,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
+    require_profile_read_access(
+        db, profile_id, current_user
+    )
+
     return get_degrees_by_profile_id(db, profile_id, skip, limit)
 
 

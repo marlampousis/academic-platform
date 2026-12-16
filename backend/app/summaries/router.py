@@ -1,3 +1,4 @@
+from app.auth.profile_permissions import require_profile_read_access
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -37,8 +38,13 @@ def read_my_research_summary(
 @router.get("/profile/{profile_id}")
 def read_profile_research_summary(
     profile_id: int,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
+    require_profile_read_access(
+        db, profile_id, current_user
+    )
+
     summary = get_research_summary_by_profile_id(db, profile_id)
 
     if not summary:

@@ -1,3 +1,4 @@
+from app.auth.profile_permissions import require_profile_read_access
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -104,9 +105,12 @@ def update_my_profile(
 @router.get("/{profile_id}", response_model=AcademicProfileRead)
 def read_profile(
     profile_id: int,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    profile = get_profile_by_id(db, profile_id)
+    profile = require_profile_read_access(
+        db, profile_id, current_user
+    )
 
     if not profile:
         raise HTTPException(
