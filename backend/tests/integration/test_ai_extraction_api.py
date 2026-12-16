@@ -52,7 +52,7 @@ def auth_headers(user):
     token = create_access_token(
         subject=str(user.id)
     )
-    
+
     return {"Authorization": f"Bearer {token}"}
 
 
