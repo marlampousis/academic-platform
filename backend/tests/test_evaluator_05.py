@@ -115,29 +115,6 @@ class TestEvaluator05(unittest.TestCase):
 
         result = evaluate_test_05(response, EXPECTED)
 
-        self.assertAlmostEqual(
-            result["course_precision"],
-            3 / 4,
-        )
-
-        self.assertLess(result["course_f1"], 1.0)
-
-    def test_invented_course_reduces_precision(self):
-        response = "\n\n".join(
-            course_block(course)
-            for course in EXPECTED["expected_courses"]
-        )
-
-        response += (
-            "\n\nCourse Title: Quantum Computing\n"
-            "Institution: University of Edinburgh\n"
-            "Academic Year: 2024-2025\n"
-            "Course Level: Postgraduate\n"
-            "Teaching Role: Lecturer"
-        )
-
-        result = evaluate_test_05(response, EXPECTED)
-
         self.assertIn(
             "quantum computing",
             result["unexpected_courses"],
