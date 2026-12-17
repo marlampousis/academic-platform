@@ -65,7 +65,7 @@ class TestRankingAtomicity(unittest.TestCase):
         }
 
         mock_score.side_effect = (
-            lambda db, committee_application_id:
+            lambda db, committee_application_id, validated_reports:
             scores[committee_application_id]
         )
 
