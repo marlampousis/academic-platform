@@ -172,7 +172,6 @@ def read_application_result(
     if (
         not assignment
         or assignment.committee_id != committee_id
-        or assignment.status == "CANCELLED"
     ):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -216,6 +215,7 @@ def update_final_decision(
     if (
         not assignment
         or assignment.committee_id != committee_id
+        or assignment.status == "CANCELLED"
     ):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
