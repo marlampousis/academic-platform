@@ -20,17 +20,19 @@ from app.evaluation_reports.service import get_reports_for_assignment
 def calculate_application_final_score(
     db: Session,
     committee_application_id: int,
+    *,
+    validated_reports: tuple[EvaluationReport, ...] | None = None,
 ) -> Decimal | None:
-    reports = (
-        db.query(EvaluationReport)
-        .filter(
-            EvaluationReport.committee_application_id
-            == committee_application_id,
-            EvaluationReport.status == "SUBMITTED",
-        )
-        .all()
-    )
+    """Average only the submitted reports that passed completeness checks."""
+    if validated_reports is None:
+        assignment = db.get(CommitteeApplication, committee_application_id)
+        if assignment is None or assignment.status == "CANCELLED":
+            return None
+        validated_reports = validate_ranking_completeness(
+            db, assignment.committee_id, [assignment]
+        )[assignment.id]
 
+    reports = validated_reports
     if not reports:
         return None
 
@@ -127,11 +129,9 @@ def validate_ranking_completeness(
     db: Session,
     committee_id: int,
     assignments: list,
-) -> None:
-    """
-    Require one submitted report per active reviewer
-    for every committee application.
-    """
+) -> dict[int, tuple[EvaluationReport, ...]]:
+    """Every active chair, member and secretary submits exactly one report."""
+    validated = {}
 
     members = get_committee_members(
         db=db,
@@ -159,14 +159,16 @@ def validate_ranking_completeness(
             committee_application_id=assignment.id,
         )
 
-        submitted_ids = [
-            report.reviewer_id
+        eligible = tuple(
+            report
             for report in reports
             if (
                 report.status == "SUBMITTED"
                 and report.reviewer_id in active_reviewer_ids
             )
-        ]
+        )
+        validated[assignment.id] = eligible
+        submitted_ids = [report.reviewer_id for report in eligible]
 
         if (
             len(submitted_ids) != len(active_reviewer_ids)
@@ -182,6 +184,8 @@ def validate_ranking_completeness(
                 ),
             )
 
+    return validated
+
 
 def generate_committee_ranking(
     db: Session,
@@ -190,7 +194,8 @@ def generate_committee_ranking(
     assignments = (
         db.query(CommitteeApplication)
         .filter(
-            CommitteeApplication.committee_id == committee_id
+            CommitteeApplication.committee_id == committee_id,
+            CommitteeApplication.status != "CANCELLED",
         )
         .all()
     )
@@ -215,7 +220,7 @@ def generate_committee_ranking(
             )
 
     # Verify that every required reviewer has submitted.
-    validate_ranking_completeness(
+    validated = validate_ranking_completeness(
         db=db,
         committee_id=committee_id,
         assignments=assignments,
@@ -228,6 +233,7 @@ def generate_committee_ranking(
         final_score = calculate_application_final_score(
             db=db,
             committee_application_id=assignment.id,
+            validated_reports=validated[assignment.id],
         )
 
         if final_score is None:
@@ -291,8 +297,8 @@ def get_committee_ranking(
             == CommitteeApplication.id,
         )
         .filter(
-            CommitteeApplication.committee_id
-            == committee_id,
+            CommitteeApplication.committee_id == committee_id,
+            CommitteeApplication.status != "CANCELLED",
         )
         .order_by(
             EvaluationResult.rank_position.asc()
