@@ -3,6 +3,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.departments.service import validate_affiliation
 from app.academic_positions.models import AcademicPosition
 from app.academic_positions.schemas import (
     AcademicPositionCreate,
@@ -63,6 +64,13 @@ def update_position(
     # Use the same position row lock as final selection. Refresh before
     # comparing a partial update with the other stored fields.
     db.refresh(position, with_for_update={"of": AcademicPosition})
+    if {"institution_id", "department_id"} & update_data.keys():
+        validate_affiliation(
+            db,
+            update_data.get("institution_id", position.institution_id),
+            update_data.get("department_id", position.department_id),
+        )
+
     if {"application_start_date", "application_deadline"} & update_data.keys():
         start = update_data.get("application_start_date", position.application_start_date)
         deadline = update_data.get("application_deadline", position.application_deadline)
