@@ -99,12 +99,31 @@ def create_or_update_evaluation_result(
 
 
 
+def lock_ranking_position(db: Session, committee_id: int) -> int:
+    """Serialize ranking and decisions for the same advertised position."""
+    from sqlalchemy import text
+
+    capacity = db.execute(
+        text("""
+            SELECT p.positions_available FROM academic_positions AS p
+            JOIN evaluation_committees AS c ON c.position_id = p.id
+            WHERE c.id = :cid FOR UPDATE OF p
+        """),
+        {"cid": committee_id},
+    ).scalar_one_or_none()
+    if capacity is None:
+        raise HTTPException(status_code=404, detail="Position not found")
+    return capacity
+
+
 def set_final_decision(
     db: Session,
     result: EvaluationResult,
     decision: str,
     final_comment: str | None,
     decided_by: int,
+    *,
+    commit: bool = True,
 ) -> EvaluationResult:
     if result.decision != "PENDING":
         raise HTTPException(
@@ -114,13 +133,42 @@ def set_final_decision(
                 "and cannot be overwritten"
             ),
         )
+    if decision not in {"SELECTED", "NOT_SELECTED", "RESERVE"}:
+        raise HTTPException(status_code=422, detail="A final decision is required")
+
+    assignment = db.get(CommitteeApplication, result.committee_application_id)
+    if assignment is None:
+        raise HTTPException(status_code=404, detail="Assignment not found")
+    committee_id = assignment.committee_id
+    capacity = lock_ranking_position(db, committee_id)
+    # A competing transaction might have committed while this request waited.
+    db.refresh(assignment, with_for_update=True)
+    db.refresh(result, with_for_update=True)
+    if assignment.status == "CANCELLED" or assignment.committee_id != committee_id:
+        raise HTTPException(status_code=409, detail="Assignment no longer eligible")
+    if result.decision != "PENDING":
+        raise HTTPException(status_code=409, detail="Decision already recorded")
+    if decision == "SELECTED":
+        # One committee per position. Count confirmed selections conservatively.
+        selected = (
+            db.query(EvaluationResult)
+            .join(CommitteeApplication,
+                  EvaluationResult.committee_application_id == CommitteeApplication.id)
+            .filter(CommitteeApplication.committee_id == committee_id,
+                    EvaluationResult.decision == "SELECTED")
+            .count()
+        )
+        if selected >= capacity:
+            raise HTTPException(status_code=409, detail="No remaining vacancies")
+
     result.decision = decision
     result.final_comment = final_comment
     result.decided_by = decided_by
     result.decided_at = datetime.utcnow()
 
-    db.commit()
-    db.refresh(result)
+    if commit:
+        db.commit()
+        db.refresh(result)
 
     return result
 
@@ -191,6 +239,7 @@ def generate_committee_ranking(
     db: Session,
     committee_id: int,
 ):
+    lock_ranking_position(db, committee_id)
     assignments = (
         db.query(CommitteeApplication)
         .filter(
