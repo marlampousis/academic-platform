@@ -19,8 +19,7 @@ from app.academic_positions.service import (
     update_position,
     delete_position,
 )
-from app.institutions.models import Institution
-from app.departments.models import Department
+from app.departments.service import validate_affiliation
 
 from app.academic_ranks.models import AcademicRank
 from app.employment_types.models import EmploymentType
@@ -42,36 +41,8 @@ def create_new_position(
     current_user: User = Depends(require_roles("SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ):
-    institution = (
-        db.query(Institution)
-        .filter(Institution.id == position_data.institution_id)
-        .first()
-    )
+    validate_affiliation(db, position_data.institution_id, position_data.department_id)
 
-    if not institution:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Institution not found",
-        )
-
-    department = (
-        db.query(Department)
-        .filter(Department.id == position_data.department_id)
-        .first()
-    )
-
-    if not department:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Department not found",
-        )
-
-    if department.institution_id != institution.id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Department does not belong to the selected institution",
-        )
-    
     academic_rank = (
         db.query(AcademicRank)
         .filter(AcademicRank.id == position_data.academic_rank_id)
