@@ -28,7 +28,12 @@ class TestRankingPolicy(unittest.TestCase):
 
     def test_inactive_and_former_reviewers_excluded_from_generation(self):
         self.db.query.return_value.filter.return_value.all.return_value = [self.assignment]
-        with patch.object(service, "get_evaluation_result_by_assignment", return_value=None):
+        # Exercise real scoring with a lightweight result. ORM persistence is
+        # covered by tests/integration/test_s07_ranking.py.
+        with (
+            patch.object(service, "get_evaluation_result_by_assignment", return_value=None),
+            patch.object(service, "EvaluationResult", SimpleNamespace),
+        ):
             ranked = service.generate_committee_ranking(self.db, 5)
         self.assertEqual(ranked[0][1].final_score, Decimal("80.00"))
         self.db.commit.assert_called_once()
