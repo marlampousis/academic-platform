@@ -209,7 +209,7 @@ def make_edit_request(
     )
 
 @contextmanager
-def evaluation_concurrency_fixture():
+def evaluation_concurrency_fixture(*, pending_decisions=False):
     """
     Create committed synthetic academic records.
 
@@ -493,6 +493,28 @@ def evaluation_concurrency_fixture():
                 "report_id": report_id,
                 **ai_ids,
             }
+
+            if pending_decisions:
+                other = add(
+                    db, "users", first_name="S07", last_name="Candidate",
+                    email=f"s07-{suffix}@example.test",
+                    hashed_password="synthetic-test-only", role_id=candidate_role,
+                )
+                profile = add(db, "academic_profiles", user_id=other)
+                application = add(
+                    db, "applications", user_id=other, profile_id=profile,
+                    position_id=position_id, status="ELIGIBLE",
+                    submitted_at=datetime.utcnow(),
+                )
+                second = add(
+                    db, "committee_applications", committee_id=committee_id,
+                    application_id=application, assigned_by=admin_id,
+                    status="IN_EVALUATION",
+                )
+                for rank, aid in enumerate((assignment_id, second), 1):
+                    add(db, "evaluation_results", committee_application_id=aid,
+                        final_score=90 - rank, rank_position=rank, decision="PENDING")
+                fixture.update(second_id=second, admin_id=admin_id, other_id=other)
 
             # Real commit: independent sessions
             # can now access the same fixture.
