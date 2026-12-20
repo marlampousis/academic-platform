@@ -21,7 +21,6 @@ from app.publications.service import (
     get_publication_by_id,
     update_publication,
     delete_publication,
-    get_publication_by_doi
 )
 
 
@@ -49,19 +48,6 @@ def create_my_publication(
             detail="Academic profile not found"
         )
         
-    if publication_data.doi:
-        existing_publication = get_publication_by_doi(
-            db,
-            profile.id,
-            publication_data.doi
-        )
-
-        if existing_publication:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Publication with this DOI already exists"
-            )    
-
     return create_publication(
         db,
         profile.id,
