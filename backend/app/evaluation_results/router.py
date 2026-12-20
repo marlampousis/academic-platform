@@ -236,37 +236,32 @@ def update_final_decision(
             ),
         )
 
-    updated_result = set_final_decision(
-        db=db,
-        result=result,
-        decision=decision_data.decision,
-        final_comment=decision_data.final_comment,
-        decided_by=current_admin.id,
-    )
-
-    application = get_application_by_id(
-        db,
-        assignment.application_id,
-    )
-
-    if application:
+    try:
+        updated_result = set_final_decision(
+            db=db,
+            result=result,
+            decision=decision_data.decision,
+            final_comment=decision_data.final_comment,
+            decided_by=current_admin.id,
+            commit=False,
+        )
+        application = get_application_by_id(db, assignment.application_id)
+        if application is None:
+            raise HTTPException(status_code=404, detail="Application not found")
         notify_final_decision(
             db=db,
             user_id=application.user_id,
             application_id=application.id,
             decision=updated_result.decision,
+            commit=False,
         )
-        
-        if application.user.email:
-            subject, body = final_decision_email(
-                application.id,
-                updated_result.decision,
-            )
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
 
-            send_email(
-                recipient=application.user.email,
-                subject=subject,
-                body=body,
-            )
+    if application.user.email:
+        subject, body = final_decision_email(application.id, updated_result.decision)
+        send_email(recipient=application.user.email, subject=subject, body=body)
 
-    return updated_result        
+    return updated_result
