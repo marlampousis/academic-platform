@@ -108,22 +108,6 @@ def create_new_position(
             detail="Position status not found",
         )
     
-    if (
-        position_data.application_start_date
-        and position_data.application_start_date
-        > position_data.application_deadline
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Application start date must be before the deadline",
-        )
-
-    if position_data.positions_available < 1:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Positions available must be at least 1",
-        )        
-
     return create_position(
         db=db,
         user_id=current_user.id,
