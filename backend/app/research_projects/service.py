@@ -1,3 +1,4 @@
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.research_projects.models import ResearchProject
@@ -68,6 +69,13 @@ def get_research_project_by_title(
 
 def update_research_project(db: Session, project: ResearchProject, project_data):
     update_data = project_data.model_dump(exclude_unset=True)
+
+    if {"start_date", "end_date"} & update_data.keys():
+        db.refresh(project, with_for_update={"of": ResearchProject})
+        start = update_data.get("start_date", project.start_date)
+        end = update_data.get("end_date", project.end_date)
+        if start and end and end < start:
+            raise HTTPException(422, "end_date cannot be before start_date")
 
     for field, value in update_data.items():
         setattr(project, field, value)
