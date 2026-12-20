@@ -142,8 +142,14 @@ def set_final_decision(
     committee_id = assignment.committee_id
     capacity = lock_ranking_position(db, committee_id)
     # A competing transaction might have committed while this request waited.
-    db.refresh(assignment, with_for_update=True)
-    db.refresh(result, with_for_update=True)
+    # The router eager-loads assignment.application via LEFT OUTER JOIN.
+    # PostgreSQL must lock only the target row, never the nullable joined side.
+    db.refresh(
+        assignment,
+        attribute_names=["committee_id", "status"],
+        with_for_update={"of": CommitteeApplication},
+    )
+    db.refresh(result, with_for_update={"of": EvaluationResult})
     if assignment.status == "CANCELLED" or assignment.committee_id != committee_id:
         raise HTTPException(status_code=409, detail="Assignment no longer eligible")
     if result.decision != "PENDING":
