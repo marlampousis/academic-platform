@@ -12,6 +12,8 @@ def create_notification(
     title: str,
     message: str,
     dedup_key: str | None = None,
+    *,
+    commit: bool = True,
 ) -> Notification:
     notification = Notification(
         user_id=user_id,
@@ -23,8 +25,9 @@ def create_notification(
     )
 
     db.add(notification)
-    db.commit()
-    db.refresh(notification)
+    if commit:
+        db.commit()
+        db.refresh(notification)
 
     return notification
 
@@ -232,8 +235,11 @@ def notify_final_decision(
     user_id: int,
     application_id: int,
     decision: str,
+    *,
+    commit: bool = True,
 ) -> Notification:
     return create_notification(
+        commit=commit,
         db=db,
         user_id=user_id,
         notification_type=NotificationType.FINAL_DECISION,
