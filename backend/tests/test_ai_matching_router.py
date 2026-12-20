@@ -111,6 +111,27 @@ class TestAIMatchingRouter(unittest.TestCase):
         self.assertEqual(response.status_code, 409)
         start_run.assert_not_called()
 
+    def test_unconfigured_matching_stops_before_audit(self):
+        self.authenticate(user_id=5)
+        self.mock_application(11, owner_id=5)
+        with (
+            patch("app.ai.matching_router.settings",
+                  SimpleNamespace(GEMINI_MODEL=None, GOOGLE_API_KEY=None)),
+            patch("app.ai.matching_router.start_matching_run") as start_run,
+        ):
+            response = self.client.post(ENDPOINT_11)
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["detail"], "Matching service is not configured")
+        start_run.assert_not_called()
+
+    def configure_mock_matching(self):
+        # Only the tests that mock provider calls should pass the configuration check.
+        fake = SimpleNamespace(GEMINI_MODEL="mock-gemini", GOOGLE_API_KEY="test-only")
+        config = patch("app.ai.matching_router.settings", fake)
+        config.start()
+        self.addCleanup(config.stop)
+
     def test_authorized_candidate_reaches_matching(self):
         self.assert_authorized_matching_success(status="DRAFT")
 
@@ -118,6 +139,7 @@ class TestAIMatchingRouter(unittest.TestCase):
         self.assert_authorized_matching_success(status="ELIGIBLE")
 
     def assert_authorized_matching_success(self, *, status):
+        self.configure_mock_matching()
         self.authenticate(user_id=5)
         self.mock_application(11, owner_id=5, status=status)
 
@@ -380,6 +402,7 @@ class TestAIMatchingRouter(unittest.TestCase):
 
 
     def test_matching_failure_records_failed_run(self):
+        self.configure_mock_matching()
         self.authenticate(user_id=5)
         self.mock_application(11, owner_id=5)
 
@@ -422,6 +445,7 @@ class TestAIMatchingRouter(unittest.TestCase):
         )
 
     def test_matching_audit_start_failure_stops_workflow(self):
+        self.configure_mock_matching()
         self.authenticate(user_id=5)
         self.mock_application(11, owner_id=5)
 
@@ -456,6 +480,7 @@ class TestAIMatchingRouter(unittest.TestCase):
         complete_run.assert_not_called()
 
     def test_matching_failure_audit_failure_returns_500(self):
+        self.configure_mock_matching()
         self.authenticate(user_id=5)
         self.mock_application(11, owner_id=5)
 
