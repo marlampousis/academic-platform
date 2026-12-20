@@ -1,7 +1,16 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
-class PublicationCreate(BaseModel):
+class PublicationInput(BaseModel):
+    @field_validator("title", check_fields=False)
+    @classmethod
+    def validate_title(cls, value: str | None) -> str:
+        if value is None or not value.strip():
+            raise ValueError("title cannot be null or blank")
+        return value.strip()
+
+
+class PublicationCreate(PublicationInput):
     title: str
     abstract: str | None = None
 
@@ -19,7 +28,7 @@ class PublicationCreate(BaseModel):
     orcid_work_id: str | None = None
 
 
-class PublicationUpdate(BaseModel):
+class PublicationUpdate(PublicationInput):
     title: str | None = None
     abstract: str | None = None
 
