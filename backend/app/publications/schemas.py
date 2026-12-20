@@ -1,7 +1,31 @@
+import re
+from urllib.parse import unquote, urlsplit
+
 from pydantic import BaseModel, Field, field_validator
 
 
+def normalize_doi(value: str | None) -> str | None:
+    """Normalize identifiers locally. A valid shape does not verify registration."""
+    if value is None or not value.strip():
+        return None
+    value = value.strip()
+    if re.match(r"^https?://(?:dx\.)?doi\.org/", value, re.I):
+        value = unquote(urlsplit(value).path[1:], errors="strict")
+    else:
+        value = re.sub(r"^doi:\s*", "", value, flags=re.I)
+    if len(value) > 255 or not re.fullmatch(r"10\.[0-9]{4,9}(?:\.[0-9]+)*/\S+", value):
+        raise ValueError("Expected a DOI such as 10.1234/example")
+    if not value.isprintable():
+        raise ValueError("Invalid DOI characters")
+    return value.lower()
+
+
 class PublicationInput(BaseModel):
+    @field_validator("doi", check_fields=False)
+    @classmethod
+    def validate_doi(cls, value: str | None) -> str | None:
+        return normalize_doi(value)
+
     @field_validator("title", check_fields=False)
     @classmethod
     def validate_title(cls, value: str | None) -> str:
