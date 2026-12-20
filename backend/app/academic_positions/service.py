@@ -1,3 +1,5 @@
+from fastapi import HTTPException
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -57,6 +59,25 @@ def update_position(
     position_data: AcademicPositionUpdate,
 ):
     update_data = position_data.model_dump(exclude_unset=True)
+
+    # Use the same position row lock as final selection. Refresh before
+    # comparing a partial update with the other stored fields.
+    db.refresh(position, with_for_update={"of": AcademicPosition})
+    if {"application_start_date", "application_deadline"} & update_data.keys():
+        start = update_data.get("application_start_date", position.application_start_date)
+        deadline = update_data.get("application_deadline", position.application_deadline)
+        if start and start > deadline:
+            raise HTTPException(422, "Application start cannot be after deadline")
+
+    if "positions_available" in update_data:
+        selected = db.execute(text("""
+            SELECT count(*) FROM evaluation_results r
+            JOIN committee_applications a ON a.id = r.committee_application_id
+            JOIN evaluation_committees c ON c.id = a.committee_id
+            WHERE c.position_id = :position AND r.decision = 'SELECTED'
+        """), {"position": position.id}).scalar_one()
+        if update_data["positions_available"] < selected:
+            raise HTTPException(409, "Vacancies cannot be lower than confirmed selections")
 
     for field, value in update_data.items():
         setattr(position, field, value)
