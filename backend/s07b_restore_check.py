@@ -8,7 +8,10 @@ from uuid import uuid4
 from s07b_preflight import BASE, ROOT, TEST, binaries, require, target
 
 
-def snapshot(url):
+HEAD = "72cbe81a9d04"
+
+
+def snapshot(url, revision=BASE):
     from sqlalchemy import create_engine, inspect
     from sqlalchemy.pool import NullPool
 
@@ -20,7 +23,7 @@ def snapshot(url):
         ).one()
         require(name == url.database, "Wrong connection target")
         versions = conn.exec_driver_sql("SELECT version_num FROM public.alembic_version").scalars().all()
-        require(versions == [BASE], f"Unexpected revision in {name}")
+        require(versions == [revision], f"Unexpected revision in {name}")
         quote = engine.dialect.identifier_preparer.quote_identifier
         counts = {
             table: conn.exec_driver_sql(f"SELECT count(*) FROM public.{quote(table)}").scalar_one()
@@ -43,7 +46,74 @@ def restore(url, archive, name, tool):
     ], env=env, check=True, stderr=subprocess.PIPE)
 
 
-def rehearse(admin, url, archive, expected, tool):
+def check_accounts(engine, original, upgraded):
+    from sqlalchemy import inspect
+
+    with engine.connect() as conn:
+        sql = conn.exec_driver_sql
+        columns = {c["name"] for c in inspect(conn).get_columns("users", schema="public")}
+        fields = {"created_at", "updated_at", "last_login_at", "is_active"}
+        rows = sql("SELECT id, first_name, last_name, email, hashed_password, role_id "
+                   "FROM public.users ORDER BY id").all()
+        if original is not None:
+            require(original == rows, "Original account data changed")
+        if not upgraded:
+            require(columns.isdisjoint(fields), "Unexpected account columns at baseline")
+            return rows
+
+        require(fields <= columns, "Account columns missing")
+        require(sql("""
+            SELECT count(*) FROM public.users WHERE is_active IS NOT TRUE
+            OR created_at IS NOT NULL OR updated_at IS NOT NULL OR last_login_at IS NOT NULL
+        """).scalar_one() == 0, "Incorrect legacy account defaults")
+        # These synthetic writes are rolled back when this connection closes.
+        role_id = sql("""
+            INSERT INTO public.roles (code, name) VALUES ('S07B_PROBE', 'S07B probe')
+            RETURNING id
+        """).scalar_one()
+        uid, active, created, modified, login = sql(f"""
+            INSERT INTO public.users (first_name, last_name, email, hashed_password, role_id)
+            VALUES ('S07B', 'Probe', '{uuid4().hex}@example.test', 'disabled', {int(role_id)})
+            RETURNING id, is_active, created_at, updated_at, last_login_at
+        """).one()
+        require(active and created and created.tzinfo and modified and modified.tzinfo
+                and login is None, "Incorrect new account defaults")
+        sql(f"UPDATE public.users SET updated_at=NULL WHERE id={int(uid)}")
+        sql(f"UPDATE public.users SET last_login_at=now() WHERE id={int(uid)}")
+        require(sql(f"SELECT updated_at FROM public.users WHERE id={int(uid)}").scalar_one()
+                is None, "Login changed modification timestamp")
+        stamp = sql(f"UPDATE public.users SET is_active=false WHERE id={int(uid)} "
+                    "RETURNING updated_at").scalar_one()
+        require(stamp and stamp.tzinfo, "Account change did not update timestamp")
+        conn.rollback()
+
+
+def migration_cycle(url, expected):
+    from alembic import command
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+    from sqlalchemy import create_engine
+    from sqlalchemy.pool import NullPool
+    import re
+
+    require(re.fullmatch(r"s07b_check_[0-9a-f]{32}", url.database), "Unsafe migration target")
+    config = Config(str(ROOT / "alembic.ini"))
+    config.set_main_option("sqlalchemy.url", url.render_as_string(hide_password=False).replace("%", "%%"))
+    require(ScriptDirectory.from_config(config).get_heads() == [HEAD], "Unexpected migration head")
+    engine = create_engine(url, poolclass=NullPool)
+    with engine.connect() as conn:
+        require(conn.exec_driver_sql("SELECT current_database()").scalar_one() == url.database,
+                "Unexpected rehearsal target")
+    original = check_accounts(engine, None, False)
+    for action, revision in ((command.upgrade, HEAD), (command.downgrade, BASE),
+                             (command.upgrade, HEAD)):
+        action(config, revision)
+        require(snapshot(url, revision)[1] == expected, "Table counts changed during migration")
+        check_accounts(engine, original, revision == HEAD)
+        print(f"{action.__name__} {revision} | account checks and table counts passed")
+
+
+def rehearse(admin, url, archive, expected, tool, migrate=False):
     name = "s07b_check_" + uuid4().hex
     require(name not in (url.database, TEST, "postgres"), "Unsafe target")
     print("Creating temporary database", name, flush=True)
@@ -53,6 +123,8 @@ def rehearse(admin, url, archive, expected, tool):
         _, actual = snapshot(url.set(database=name))
         require(actual == expected, f"{archive.name} table or row counts differ. Check for recent writes.")
         print(f"{archive.name} | revision {BASE} | users {actual['users']} | {len(actual)} table counts match")
+        if migrate:
+            migration_cycle(url.set(database=name), expected)
     finally:
         # Only reached after our CREATE succeeded. Never force-disconnect sessions.
         admin.exec_driver_sql(f'DROP DATABASE "{name}"')
@@ -67,7 +139,9 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
-    folder = parser.parse_args().folder.resolve()
+    parser.add_argument("--migration", action="store_true", help="Exercise upgrade, downgrade and upgrade on copies")
+    args = parser.parse_args()
+    folder = args.folder.resolve()
     require(folder.is_dir() and folder.name.startswith("AcademicPlatform_S07B_"),
             "Provide the backup directory created by s07b_preflight.py")
     jobs = []
@@ -86,8 +160,10 @@ def main():
         with engine.connect() as admin:
             require(admin.exec_driver_sql("SELECT current_database()").scalar_one() == "postgres",
                     "Unexpected maintenance database")
-            rehearse(admin, url, archive, counts, tool)
+            rehearse(admin, url, archive, counts, tool, args.migration)
     print("Both restore rehearsals passed.")
+    if args.migration:
+        print("Both migration rehearsals passed.")
 
 
 if __name__ == "__main__":
