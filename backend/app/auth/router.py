@@ -1,5 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func, update
 from sqlalchemy.orm import Session
+
+from app.users.models import User
 
 from app.core.database import get_db
 from app.core.security import verify_password, create_access_token
@@ -17,18 +20,30 @@ router = APIRouter(
 def login(credentials: LoginRequest, db: Session = Depends(get_db)):
     user = get_user_by_email(db, credentials.email)
 
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password"
-        )
-
+    denied = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid email or password",
+    )
+    if user is None or not user.is_active:
+        raise denied
     if not verify_password(credentials.password, user.hashed_password):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password"
-        )
+        raise denied
 
-    token = create_access_token(subject=str(user.id))
-
-    return TokenResponse(access_token=token)
+    # Recheck the account in the write in case it changed during verification.
+    try:
+        uid = db.execute(
+            update(User)
+            .where(User.id == user.id, User.is_active.is_(True),
+                   User.hashed_password == user.hashed_password, User.email == user.email)
+            .values(last_login_at=func.clock_timestamp())
+            .returning(User.id)
+            .execution_options(synchronize_session=False)
+        ).scalar_one_or_none()
+        if uid is None:
+            raise denied
+        response = TokenResponse(access_token=create_access_token(subject=str(uid)))
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return response
