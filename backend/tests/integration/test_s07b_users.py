@@ -70,3 +70,64 @@ class TestUserInputs(unittest.TestCase):
         self.register(400)
         self.assertEqual(self.login(401)["detail"], "Invalid email or password")
         self.verify.assert_not_called()
+
+    def account(self, uid):
+        return self.db.execute(text("""
+            SELECT is_active, created_at, updated_at, last_login_at
+            FROM users WHERE id=:uid
+        """), {"uid": uid}).one()
+
+    def disable(self, uid):
+        self.db.execute(text("UPDATE users SET is_active=false WHERE id=:uid"), {"uid": uid})
+        self.db.commit()
+
+    def test_registration_ignores_server_managed_fields(self):
+        uid = self.register(201, is_active=False, last_login_at="2000-01-01T00:00:00Z")["id"]
+        row = self.account(uid)
+        self.assertTrue(row.is_active)
+        self.assertIsNotNone(row.created_at.tzinfo)
+        self.assertIsNotNone(row.updated_at.tzinfo)
+        self.assertIsNone(row.last_login_at)
+
+    def test_login_updates_only_last_login(self):
+        uid = self.register(201)["id"]
+        before = self.account(uid)
+        self.login(200)
+        after = self.account(uid)
+        self.assertIsNotNone(after.last_login_at.tzinfo)
+        self.assertEqual(before[:3], after[:3])
+
+    def test_wrong_password_preserves_last_login(self):
+        uid = self.register(201)["id"]
+        self.login(200)
+        before = self.account(uid)
+        self.verify.return_value = False
+        self.login(401)
+        self.assertEqual(self.account(uid), before)
+
+    def test_disabled_account_cannot_login(self):
+        uid = self.register(201)["id"]
+        self.disable(uid)
+        before = self.account(uid)
+        self.assertEqual(self.login(401)["detail"], "Invalid email or password")
+        self.assertEqual(self.account(uid), before)
+
+    def test_previously_issued_token_denied_while_disabled(self):
+        uid = self.register(201)["id"]
+        headers = {"Authorization": "Bearer " + self.login(200)["access_token"]}
+        self.assertEqual(self.client.get("/users/me", headers=headers).status_code, 200)
+        self.disable(uid)
+        self.assertEqual(self.client.get("/users/me", headers=headers).status_code, 401)
+        self.assertEqual(self.client.put("/profiles/me", headers=headers,
+                                         json={"biography": "Blocked"}).status_code, 401)
+
+    def test_disabled_during_password_check(self):
+        uid = self.register(201)["id"]
+
+        def disable_before_write(*args):
+            self.disable(uid)
+            return True
+
+        self.verify.side_effect = disable_before_write
+        self.login(401)
+        self.assertIsNone(self.account(uid).last_login_at)
