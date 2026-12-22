@@ -50,7 +50,11 @@ def verify_test_database():
             text("SELECT version_num FROM alembic_version")
         ).scalar_one()
 
-        if revision != "404545d3e09d":
+        from alembic.config import Config
+        from alembic.script import ScriptDirectory
+
+        heads = ScriptDirectory.from_config(Config(str(BACKEND_DIR / "alembic.ini"))).get_heads()
+        if heads != [revision]:
             raise RuntimeError(
             f"Unexpected Alembic revision: {revision}"
         )
