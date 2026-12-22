@@ -1,6 +1,7 @@
-from sqlalchemy import Column, Integer, String, ForeignKey
+from sqlalchemy import Column, Integer, String, ForeignKey, Boolean, DateTime, func, true
 
 from sqlalchemy.orm import relationship
+from sqlalchemy.schema import FetchedValue
 
 from app.core.database import Base
 
@@ -19,6 +20,13 @@ class User(Base):
     hashed_password = Column(String(255), nullable=False)
 
     role_id = Column(Integer, ForeignKey("roles.id", ondelete="RESTRICT"), nullable=False, index=True)
+
+    is_active = Column(Boolean, nullable=False, server_default=true())
+    # Historical accounts have unknown creation and modification dates.
+    created_at = Column(DateTime(timezone=True), nullable=True, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=True, server_default=func.now(),
+                        server_onupdate=FetchedValue())
+    last_login_at = Column(DateTime(timezone=True), nullable=True)
 
     role = relationship(
         "Role",
