@@ -94,7 +94,7 @@ def main():
     args = parser.parse_args()
     require(Path.cwd().resolve() == ROOT, "Run from backend.")
     config = Config("alembic.ini")
-    require(ScriptDirectory.from_config(config).get_heads() == [BASE], "Unexpected migration head.")
+    require(ScriptDirectory.from_config(config).get_heads() == ["72cbe81a9d04"], "Unexpected migration head.")
     app = make_url(dotenv_values(".env")["DATABASE_URL"])
     test = make_url(dotenv_values(".env.test")["DATABASE_URL"])
     migration = make_url(config.get_main_option("sqlalchemy.url"))
