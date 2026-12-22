@@ -59,7 +59,7 @@ def get_current_user(
         raise unauthorized
 
     user = db.query(User).filter(
-        User.id == user_id
+        User.id == user_id, User.is_active.is_(True)
     ).first()
 
     if user is None:
