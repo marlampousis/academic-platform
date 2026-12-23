@@ -260,5 +260,71 @@ class TestAcademicMatchingService(unittest.TestCase):
         self.assertEqual(len(degree.thesis_abstract), 2001)
 
 
+    def publication_match(self, papers, description="Published work", cited=(21,)):
+        from app.ai.schemas.matching import RequirementCategory
+        from app.ai.schemas.candidate_context import PublicationEvidence
+
+        self.candidate.publications = [PublicationEvidence.model_validate({
+            "title": "Risk", "id": index, **data
+        }) for index, data in enumerate(papers, start=21)]
+        req = self.requirements.requirements[0]
+        req.category = RequirementCategory.PUBLICATION
+        req.description = req.source_excerpt = description
+        raw = self.valid_result()
+        raw["summary"] = "Claimed publication support"
+        raw["matches"][0].update(explanation="Publication listed", evidence=[
+            {"collection": "publications", "record_id": key} for key in cited
+        ])
+        fake = FakeRunnable(raw)
+        output = AcademicMatchingService(fake).match(context=self.context, requirements=self.requirements)
+        self.sent = json.loads(fake.prompt.split("<candidate_data>")[1].split("</candidate_data>")[0])
+        return output.matches[0]
+
+    def test_published_record_and_keywords_reach_prompt(self):
+        match = self.publication_match([dict(publication_status="PUBLISHED", keywords=["Αγορά"])])
+        self.assertEqual(match.finding.value, "SUPPORTED")
+        self.assertEqual(self.sent["publications"][0]["keywords"], ["Αγορά"])
+
+    def test_unconfirmed_stages_require_review(self):
+        for status in ("SUBMITTED", "ACCEPTED", "PREPRINT", "RETRACTED", "UNKNOWN"):
+            match = self.publication_match([dict(publication_status=status, publication_year=2020)])
+            self.assertEqual(match.finding.value, "INSUFFICIENT_EVIDENCE")
+            self.assertTrue(match.uncertainty)
+
+    def test_review_and_authorship_declarations(self):
+        for wording, key, value in (("Peer-reviewed work", "peer_reviewed", True),
+                                    ("Δημοσίευση με κριτές", "peer_reviewed", True),
+                                    ("First author", "author_position", 1),
+                                    ("Corresponding author", "is_corresponding_author", True)):
+            paper = dict(publication_status="PUBLISHED")
+            self.assertEqual(self.publication_match([paper], wording).finding.value, "INSUFFICIENT_EVIDENCE")
+            paper[key] = value
+            self.assertEqual(self.publication_match([paper], wording).finding.value, "SUPPORTED")
+
+    def test_same_doi_is_sent_once_without_mutating_sources(self):
+        papers = [dict(publication_status="PUBLISHED", doi=doi)
+                  for doi in ("10.1234/abc", "https://doi.org/10.1234/ABC")]
+        match = self.publication_match(papers, cited=(21, 22))
+        self.assertEqual(match.finding.value, "INSUFFICIENT_EVIDENCE")
+        self.assertEqual([p["id"] for p in self.sent["publications"]], [21])
+        self.assertEqual(len(self.candidate.publications), 2)
+
+    def test_conflicting_retraction_is_visible(self):
+        match = self.publication_match([dict(publication_status=s, doi="10.1234/abc")
+                                        for s in ("PUBLISHED", "RETRACTED")])
+        self.assertEqual(match.finding.value, "INSUFFICIENT_EVIDENCE")
+        self.assertTrue(self.sent["publications"][0]["conflicting_records"])
+
+    def test_missing_and_invalid_dois_are_not_merged(self):
+        self.publication_match([{}, {}, {"doi": "legacy"}, {"doi": "legacy"}])
+        self.assertEqual(len(self.sent["publications"]), 4)
+
+    def test_publication_claim_without_publication_citation(self):
+        from app.ai.schemas.matching import RequirementCategory
+        self.requirements.requirements[0].category = RequirementCategory.PUBLICATION
+        draft = self.run_match(self.valid_result())
+        self.assertEqual(draft.matches[0].finding.value, "INSUFFICIENT_EVIDENCE")
+
+
 if __name__ == "__main__":
     unittest.main()
