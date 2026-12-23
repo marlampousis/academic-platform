@@ -83,6 +83,10 @@ def get_candidate_academic_context(
             DegreeEvidence.model_validate({
                 "id": item.id,
                 "degree_type": item.degree_type,
+                "degree_status": getattr(item, "degree_status", "UNKNOWN"),
+                "thesis_title": getattr(item, "thesis_title", None),
+                "thesis_abstract": getattr(item, "thesis_abstract", None),
+                "thesis_keywords": getattr(item, "thesis_keywords", None),
                 "title": item.title,
                 "field_of_study": item.field_of_study,
                 "institution_name": item.institution_name,
