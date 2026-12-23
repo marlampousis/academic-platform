@@ -2,6 +2,7 @@
 from datetime import date
 
 from app.degrees.schemas import DegreeStatus
+from app.publications.schemas import PublicationStatus
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -26,6 +27,13 @@ class DegreeEvidence(EvidenceRecord):
 
 
 class PublicationEvidence(EvidenceRecord):
+    publication_status: PublicationStatus = "UNKNOWN"
+    author_count: int | None = None
+    author_position: int | None = None
+    is_corresponding_author: bool | None = None
+    peer_reviewed: bool | None = None
+    keywords: list[str] | None = None
+    conference_name: str | None = None
     title: str
     publication_year: int | None = None
     publication_type: str | None = None
