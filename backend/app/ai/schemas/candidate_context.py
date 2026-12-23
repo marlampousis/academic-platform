@@ -1,6 +1,8 @@
 
 from datetime import date
 
+from app.degrees.schemas import DegreeStatus
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -12,6 +14,10 @@ class EvidenceRecord(BaseModel):
 
 class DegreeEvidence(EvidenceRecord):
     degree_type: str
+    degree_status: DegreeStatus = "UNKNOWN"
+    thesis_title: str | None = None
+    thesis_abstract: str | None = None
+    thesis_keywords: list[str] | None = None
     title: str
     field_of_study: str | None = None
     institution_name: str
