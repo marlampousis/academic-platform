@@ -1,4 +1,4 @@
-"""Rehearse degree metadata on fresh local copies. Optionally upgrade test only."""
+"""Rehearse degree metadata on fresh local copies. Choose one local target explicitly."""
 import argparse
 import os
 from pathlib import Path
@@ -43,8 +43,11 @@ def degrees(conn):
     """).all()
 
 
-def step(url, name, before, after, counts, *, test=False):
-    if test:
+def step(url, name, before, after, counts, *, test=False, original=None):
+    if original is not None:
+        require(not test and name == DEV and before == BASE and after == HEAD,
+                "Unsafe development upgrade")
+    elif test:
         require(name == TEST and before == BASE and after == HEAD, "Unsafe test upgrade")
     else:
         require(name.startswith("s07b_degree_"), "Only temporary copies can be rehearsed")
@@ -59,6 +62,8 @@ def step(url, name, before, after, counts, *, test=False):
         require(sql("SELECT version_num FROM public.alembic_version").scalar_one() == before,
                 "Unexpected starting revision")
         old = degrees(conn)
+        if original is not None:
+            require(old == original, "Development degrees changed since backup preparation")
         cfg.attributes["connection"] = conn
         action = command.upgrade if after == HEAD else command.downgrade
         action(cfg, after)
@@ -100,7 +105,10 @@ def rehearse(url, archive, major, counts):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--upgrade-test", action="store_true",
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--upgrade-development", action="store_true",
+                       help="After passing test regression, back up, rehearse and upgrade development")
+    group.add_argument("--upgrade-test", action="store_true",
                         help="After both rehearsals, apply the upgrade only to academic_platform_test")
     args = parser.parse_args()
     require(Path.cwd().resolve() == ROOT, "Run from backend")
@@ -108,6 +116,28 @@ def main():
     dev = make_url(dotenv_values(ROOT / ".env")["DATABASE_URL"])
     test = make_url(dotenv_values(ROOT / ".env.test")["DATABASE_URL"])
     require(target(dev)[2] == DEV and target(test)[2] == TEST, "Wrong database configuration")
+    if args.upgrade_development:
+        require(target(make_url(Config(str(ROOT / "alembic.ini")).get_main_option("sqlalchemy.url")))
+                == target(dev), "Development and Alembic targets differ")
+        if "DATABASE_URL" in os.environ:
+            require(target(make_url(os.environ["DATABASE_URL"])) == target(dev),
+                    "Environment overrides development")
+        os.environ["DATABASE_URL"] = dev.render_as_string(hide_password=False)
+        config_for(dev)
+        snapshot(test, HEAD)
+        major, counts = snapshot(dev, BASE)
+        with connect(dev).connect() as conn:
+            original = degrees(conn)
+        print(f"Verified {TEST} at {HEAD} | {DEV} at {BASE} | degrees {len(original)}")
+        folder = Path(tempfile.mkdtemp(prefix="AcademicPlatform_Degrees_", dir=Path.home()))
+        print("Private backup directory:", folder, flush=True)
+        backup(dev, major, folder, "development")
+        rehearse(dev, folder / "development.dump", major, counts)
+        step(dev, DEV, BASE, HEAD, counts, original=original)
+        with connect(dev).connect() as conn:
+            require(degrees(conn) == original, "Persisted degree data mismatch")
+        print(f"Development verified | {HEAD} | {len(original)} degrees preserved")
+        return
     os.environ["DATABASE_URL"] = test.render_as_string(hide_password=False)
     config_for(test)
     jobs = []
