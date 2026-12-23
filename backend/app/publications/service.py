@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.profiles.models import AcademicProfile
 from app.publications.models import Publication
-from app.publications.schemas import normalize_doi
+from app.publications.schemas import normalize_doi, validate_position
 
 
 def create_publication(db: Session, profile_id: int, publication_data):
@@ -80,6 +80,18 @@ def update_publication(db: Session, publication: Publication, publication_data):
 
     if "doi" in update_data:
         check_profile_doi(db, publication.profile_id, update_data["doi"], exclude_id=publication.id)
+
+    if {"authors", "author_position"} & update_data.keys():
+        db.refresh(publication, with_for_update={"of": Publication})
+        authors = update_data.get("authors", publication.authors)
+        position = update_data.get("author_position", publication.author_position)
+        if (authors != publication.authors and publication.author_position is not None
+                and "author_position" not in update_data):
+            raise HTTPException(422, "Confirm or clear author_position when changing the author list")
+        try:
+            validate_position(authors, position)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
 
     for field, value in update_data.items():
         setattr(publication, field, value)
