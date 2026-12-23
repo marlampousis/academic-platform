@@ -104,6 +104,14 @@ def get_candidate_academic_context(
                 "publication_type": item.publication_type,
                 "doi": item.doi,
                 "journal_name": item.journal_name,
+                "conference_name": getattr(item, "conference_name", None),
+                "publication_status": getattr(item, "publication_status", "UNKNOWN"),
+                # Pass authorship context without disclosing co-author names.
+                "author_count": len(item.authors) if getattr(item, "authors", None) else None,
+                "author_position": getattr(item, "author_position", None),
+                "is_corresponding_author": getattr(item, "is_corresponding_author", None),
+                "peer_reviewed": getattr(item, "peer_reviewed", None),
+                "keywords": getattr(item, "keywords", None),
             })
             for item in publications
         ],
