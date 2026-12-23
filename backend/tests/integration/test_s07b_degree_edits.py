@@ -62,3 +62,36 @@ class TestDegreeEdits(unittest.TestCase):
             result = self.client.patch(self.url, headers=self.owner, json=data)
             self.assertEqual(result.status_code, 422, result.text)
             self.assertEqual(self.stored(), self.old)
+
+    def test_historical_shape_and_thesis_round_trip(self):
+        self.assertEqual(self.old["degree_status"], "UNKNOWN")
+        self.assertIsNone(self.old["thesis_title"])
+        new = self.create({**self.data, "title": "Economics", "degree_status": "IN_PROGRESS",
+                           "end_year": None, "thesis_title": "  Ανάλυση κινδύνου  ",
+                           "thesis_abstract": "Risk analysis", "thesis_keywords": [" Risk ", "risk"]})
+        result = self.client.get("/degrees/me", headers=self.owner)
+        self.assertIn(new, result.json())
+        self.assertEqual(new["degree_status"], "IN_PROGRESS")
+        self.assertEqual(new["thesis_title"], "Ανάλυση κινδύνου")
+        self.assertEqual(new["thesis_abstract"], "Risk analysis")
+        self.assertEqual(new["thesis_keywords"], ["Risk"])
+
+    def test_metadata_partial_edit_and_clear(self):
+        for change in ({"degree_status": "COMPLETED", "thesis_title": "Markets"},
+                       {"thesis_abstract": "Text", "thesis_keywords": ["Markets"]},
+                       {"thesis_abstract": None, "thesis_keywords": None}):
+            result = self.client.patch(self.url, headers=self.owner, json=change)
+            self.assertEqual(result.status_code, 200, result.text)
+            self.old.update(change)
+            self.assertEqual(self.stored(), self.old)
+
+    def test_metadata_rejection_does_not_change_record(self):
+        for headers, data, status in (
+            (self.other, {"degree_status": "COMPLETED"}, 404),
+            (self.owner, {"degree_status": "VERIFIED", "thesis_title": "Changed"}, 422),
+            (self.owner, {"degree_status": None}, 422),
+            (self.owner, {"thesis_keywords": [""]}, 422),
+        ):
+            response = self.client.patch(self.url, headers=headers, json=data)
+            self.assertEqual(response.status_code, status, response.text)
+            self.assertEqual(self.stored(), self.old)
