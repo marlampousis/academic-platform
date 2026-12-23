@@ -11,7 +11,8 @@ class TestDegreeEdits(unittest.TestCase):
         stack = ExitStack()
         self.addCleanup(stack.close)
         fx = stack.enter_context(evaluation_concurrency_fixture(pending_decisions=True))
-        self.client, _ = stack.enter_context(isolated_api_client())
+        self.uid = fx["candidate_id"]
+        self.client, self.db = stack.enter_context(isolated_api_client())
         self.owner, self.other = [
             {"Authorization": "Bearer " + create_access_token(str(fx[key]))}
             for key in ("candidate_id", "other_id")
@@ -95,3 +96,24 @@ class TestDegreeEdits(unittest.TestCase):
             response = self.client.patch(self.url, headers=headers, json=data)
             self.assertEqual(response.status_code, status, response.text)
             self.assertEqual(self.stored(), self.old)
+
+    def test_candidate_context_tracks_status_and_thesis_edits(self):
+        from app.ai.services.candidate_context_service import get_candidate_academic_context
+
+        def evidence():
+            self.db.expire_all()
+            context = get_candidate_academic_context(
+                self.db, profile_id=self.old["profile_id"], expected_user_id=self.uid)
+            return next(d for d in context.degrees if d.id == self.old["id"])
+
+        self.assertEqual(evidence().degree_status, "UNKNOWN")
+        changes = dict(degree_status="IN_PROGRESS", thesis_title="Κίνδυνος",
+                       thesis_keywords=["Risk"], thesis_abstract="Market risk")
+        result = self.client.patch(self.url, headers=self.owner, json=changes)
+        self.assertEqual(result.status_code, 200, result.text)
+        record = evidence()
+        for field, value in changes.items():
+            self.assertEqual(getattr(record, field), value)
+        result = self.client.patch(self.url, headers=self.owner, json={"thesis_abstract": None})
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertIsNone(evidence().thesis_abstract)
