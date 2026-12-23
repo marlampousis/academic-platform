@@ -7,11 +7,13 @@ from app.core.database import get_db
 from app.users.models import User
 from app.users.router import get_current_user
 
+from app.profiles.models import AcademicProfile
 from app.profiles.service import get_profile_by_user_id
 
-from app.degrees.schemas import DegreeCreate, DegreeRead
+from app.degrees.schemas import DegreeCreate, DegreeRead, DegreeUpdate
 from app.degrees.service import (
     create_degree,
+    update_degree,
     get_duplicate_degree,
     get_degrees_by_profile_id,
     get_degree_by_id,
@@ -43,6 +45,8 @@ def create_my_degree(
             detail="Academic profile not found"
         )
         
+    # Serialize duplicate checks with edits on the same candidate profile.
+    db.refresh(profile, with_for_update={"of": AcademicProfile})
     existing_degree = get_duplicate_degree(
         db,
         profile.id,
@@ -96,6 +100,19 @@ def read_degrees_by_profile(
     )
 
     return get_degrees_by_profile_id(db, profile_id, skip, limit)
+
+
+@router.patch("/{degree_id}", response_model=DegreeRead)
+def edit_my_degree(
+    degree_id: int,
+    degree_data: DegreeUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    profile = get_profile_by_user_id(db, current_user.id)
+    if not profile:
+        raise HTTPException(404, "Academic profile not found")
+    return update_degree(db, profile, degree_id, degree_data)
 
 
 @router.delete("/{degree_id}", status_code=status.HTTP_204_NO_CONTENT)
