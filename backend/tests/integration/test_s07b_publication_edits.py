@@ -11,7 +11,8 @@ class TestPublicationEdits(unittest.TestCase):
         stack = ExitStack()
         self.addCleanup(stack.close)
         fx = stack.enter_context(evaluation_concurrency_fixture(pending_decisions=True))
-        self.client, _ = stack.enter_context(isolated_api_client())
+        self.uid = fx["candidate_id"]
+        self.client, self.db = stack.enter_context(isolated_api_client())
         self.owner, self.other = [
             {"Authorization": "Bearer " + create_access_token(str(fx[key]))}
             for key in ("candidate_id", "other_id")
@@ -86,3 +87,19 @@ class TestPublicationEdits(unittest.TestCase):
         self.assertEqual(self.read(), old)
         self.assertEqual(self.client.put(self.url, headers=self.owner, json=clear).status_code, 200)
         self.assertEqual(self.read(), {**old, **clear})
+
+    def test_publication_context_uses_metadata_without_author_names(self):
+        from app.ai.services.candidate_context_service import get_candidate_academic_context
+
+        data = dict(authors=["First", "Second"], author_position=2, is_corresponding_author=False,
+                    publication_status="PUBLISHED", peer_reviewed=True, keywords=["Αγορά"])
+        edit = self.client.put(self.url, headers=self.owner, json=data)
+        self.assertEqual(edit.status_code, 200, edit.text)
+        self.db.expire_all()
+        context = get_candidate_academic_context(
+            self.db, profile_id=self.original["profile_id"], expected_user_id=self.uid)
+        record = next(p for p in context.publications if p.id == self.original["id"])
+        self.assertEqual(record.author_count, 2)
+        self.assertNotIn("authors", record.model_dump())
+        for key in data.keys() - {"authors"}:
+            self.assertEqual(getattr(record, key), data[key])
