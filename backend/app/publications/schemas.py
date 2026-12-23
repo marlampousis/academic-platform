@@ -1,8 +1,8 @@
 import re
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import unquote, urlsplit
 
-from pydantic import BaseModel, Field, field_validator, StringConstraints
+from pydantic import BaseModel, Field, field_validator, model_validator, StringConstraints, StrictBool
 
 
 def normalize_doi(value: str | None) -> str | None:
@@ -27,7 +27,39 @@ PublicationType = Annotated[str, StringConstraints(strip_whitespace=True, max_le
 PublicationText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=255)]
 
 
+PublicationStatus = Literal["UNKNOWN", "SUBMITTED", "PREPRINT", "ACCEPTED", "PUBLISHED", "RETRACTED"]
+AuthorName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
+Keyword = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+
+def validate_position(authors, position):
+    if position is not None and (not authors or not 1 <= position <= len(authors)):
+        raise ValueError("author_position must refer to an author in the ordered list, starting at 1")
+
+
 class PublicationInput(BaseModel):
+    authors: list[AuthorName] | None = None
+    author_position: int | None = Field(default=None, ge=1, le=2147483647, strict=True)
+    is_corresponding_author: StrictBool | None = None
+    keywords: list[Keyword] | None = Field(default=None, max_length=30)
+    peer_reviewed: StrictBool | None = None
+
+    @field_validator("authors", "keywords")
+    @classmethod
+    def clean_lists(cls, values, info):
+        if not values:
+            return None
+        if any("\x00" in item for item in values):
+            raise ValueError("Invalid character in publication data")
+        if info.field_name == "authors":
+            # Different authors may share the same name. Preserve order and duplicates.
+            return values
+        unique = {}
+        for keyword in values:
+            unique.setdefault(keyword.casefold(), keyword)
+        return list(unique.values())
+
+
     # PostgreSQL text columns cannot store a zero byte.
     @field_validator("*", mode="before")
     @classmethod
@@ -56,6 +88,13 @@ class PublicationInput(BaseModel):
 
 
 class PublicationCreate(PublicationInput):
+    publication_status: PublicationStatus = "UNKNOWN"
+
+    @model_validator(mode="after")
+    def check_position(self):
+        validate_position(self.authors, self.author_position)
+        return self
+
     title: PublicationTitle
     abstract: str | None = None
 
@@ -74,6 +113,16 @@ class PublicationCreate(PublicationInput):
 
 
 class PublicationUpdate(PublicationInput):
+    publication_status: PublicationStatus | None = None
+
+    @model_validator(mode="after")
+    def check_metadata(self):
+        if "publication_status" in self.model_fields_set and self.publication_status is None:
+            raise ValueError("Use UNKNOWN to clear publication_status")
+        if "authors" in self.model_fields_set:
+            validate_position(self.authors, self.author_position)
+        return self
+
     title: PublicationTitle | None = None
     abstract: str | None = None
 
@@ -92,6 +141,13 @@ class PublicationUpdate(PublicationInput):
 
 
 class PublicationRead(BaseModel):
+    publication_status: PublicationStatus = "UNKNOWN"
+    authors: list[str] | None = None
+    author_position: int | None = None
+    is_corresponding_author: bool | None = None
+    keywords: list[str] | None = None
+    peer_reviewed: bool | None = None
+
     id: int
     profile_id: int
 
