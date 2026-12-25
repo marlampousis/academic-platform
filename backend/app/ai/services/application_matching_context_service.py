@@ -1,5 +1,6 @@
 
 from dataclasses import dataclass
+from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
@@ -29,6 +30,7 @@ class ApplicationMatchingContext:
     application_status: str
     position: PositionContext
     candidate: CandidateAcademicContext
+    submitted_on: date | None = None
 
 
 def get_application_matching_context(
@@ -67,10 +69,12 @@ def get_application_matching_context(
             "Application relationships are inconsistent"
         )
 
+    submitted = getattr(application, 'submitted_at', None)
     return ApplicationMatchingContext(
         application_id=application.id,
         user_id=application.user_id,
         application_status=application.status,
         position=position,
         candidate=candidate,
+        submitted_on=submitted.date() if isinstance(submitted, datetime) else None,
     )
