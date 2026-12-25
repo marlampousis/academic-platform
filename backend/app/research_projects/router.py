@@ -21,7 +21,6 @@ from app.research_projects.service import (
     get_research_project_by_id,
     update_research_project,
     delete_research_project,
-    get_research_project_by_identifier
 )
 
 
@@ -49,18 +48,6 @@ def create_my_research_project(
             detail="Academic profile not found"
         )
 
-    if project_data.project_identifier:
-        existing_project = get_research_project_by_identifier(
-            db,
-            profile.id,
-            project_data.project_identifier
-        )
-
-        if existing_project:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Research project with this identifier already exists"
-            )
     return create_research_project(
         db,
         profile.id,
