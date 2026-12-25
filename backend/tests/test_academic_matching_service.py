@@ -326,5 +326,26 @@ class TestAcademicMatchingService(unittest.TestCase):
         self.assertEqual(draft.matches[0].finding.value, "INSUFFICIENT_EVIDENCE")
 
 
+    def test_experience_summary_in_prompt(self):
+        from datetime import date
+        from app.ai.schemas.candidate_context import TeachingEvidence, ResearchProjectEvidence
+        self.context.submitted_on = date(2025, 1, 10)
+        self.candidate.teaching_experience = [
+            TeachingEvidence(id=i, course_title="Finance", academic_year="2023-2024")
+            for i in [3, 4]
+        ]
+        self.candidate.research_projects = [
+            ResearchProjectEvidence(id=6, title="Project", start_date=date(2025, 1, 9),
+                                    end_date=date(2025, 2, 1))
+        ]
+        fake = FakeRunnable(self.valid_result())
+        AcademicMatchingService(fake).match(context=self.context, requirements=self.requirements)
+        payload = json.loads(fake.prompt.split("<candidate_data>")[1].split("</candidate_data>")[0])
+        summary = payload["experience_summary"]
+        self.assertEqual(summary["teaching_ids_by_year"], {"2023-2024": [3, 4]})
+        self.assertEqual(summary["project_calendar_days"], 2)
+        self.assertEqual(summary["project_spans"][0]["record_ids"], [6])
+
+
 if __name__ == "__main__":
     unittest.main()
