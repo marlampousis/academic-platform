@@ -57,6 +57,7 @@ def attach_document_to_application(
     application = get_application_by_id(
         db,
         application_id,
+        for_update=True,
     )
 
     if not application:
@@ -176,6 +177,7 @@ def remove_document_from_application(
     application = get_application_by_id(
         db,
         application_id,
+        for_update=True,
     )
 
     if not application:
