@@ -1,10 +1,10 @@
 # S07B | Academic data and evidence
 
-26 December 2026 · s07b/data-model-enhancements
+27 December 2026 · s07b/data-model-enhancements
 
 ## Verified checkpoint
 
-On `de4b464b2d9889fd6e7bf4710cb78b8aeefcf7eb`, `python run_s07_regression.py` passed 738 unit and 183 integration tests (921 total, including the corrected experience test) with zero failures, errors or skips. SMTP was disabled. The test database `academic_platform_test` matched head `d3e870ba426f`. Development also reached `d3e870ba426f` at `19509fc`. The upgrade preserved two document records and matched all 35 table counts.
+On `6f02365048bcbfae0379cced52ec1d9863630ba6`, `python run_s07_regression.py` passed 742 unit and 185 integration tests (927 total, including all six historical citation tests) with zero failures, errors or skips. SMTP was disabled. The test database `academic_platform_test` matched head `d3e870ba426f`. Development also reached `d3e870ba426f` at `19509fc`. The upgrade preserved two document records and matched all 35 table counts.
 
 ## Completed work
 
@@ -36,8 +36,10 @@ On `de4b464b2d9889fd6e7bf4710cb78b8aeefcf7eb`, `python run_s07_regression.py` pa
 - [x] Run `python s07b_review_migration.py --upgrade-development` from backend. Confirm the document count, table counts and Alembic revision `d3e870ba426f`. Keep the backup.
 - [x] Implement internal per-link summaries from the latest finding per active eligible reviewer. Disagreement takes precedence over incomplete review. Keep committee findings separate from candidate-facing prompts.
 - [x] Pass six matching input tests, four PostgreSQL tests and the isolated 921-test regression.
-- [ ] Connect summaries to the authorized committee assessment path. Preserve the review versions used for each assessment.
-- [ ] Pass evidence IDs and verification state into matching. Missing proof should prompt review. Never infer verification from an upload.
+- [x] Implement committee assessment summaries with frozen record IDs and document IDs. Include findings from all active assigned roles. Keep AI draft generation restricted to chairs and members under the existing access rules.
+- [x] Save the eligible membership IDs and latest review IDs and versions in the assessment audit. Only send the document-level summaries to the model.
+- [ ] Verify four summary tests and three PostgreSQL committee input tests. Run both regression suites (934 expected if discovery is unchanged).
+- [ ] Verify private review data stays out of the candidate matching path. Check treatment of disputed evidence in the AI evaluation pilot.
 - [ ] Rehearse any further schema changes and rerun regression.
 
 ## S07B.7 Immutable application snapshots
@@ -56,7 +58,7 @@ On `de4b464b2d9889fd6e7bf4710cb78b8aeefcf7eb`, `python run_s07_regression.py` pa
 - [x] Implement frozen academic inputs for new matching requests after submission. Keep live draft previews and return 409 if submitted evidence is unavailable.
 - [x] Verify frozen matching inputs in PostgreSQL. Preserve original course IDs and overlapping research durations after later edits.
 - [x] Implement per-report copies of cited academic records for new API-generated matching drafts and submitted matches. Older reports without copies retain the CURRENT_DATABASE_RECORDS source label.
-- [ ] Run four tests in test_s07b_matching_citations.py, two PostgreSQL tests in test_s07b_citation_history.py and the full isolated regression (927 expected if discovery is unchanged).
+- [x] Pass four citation unit tests, two PostgreSQL citation history tests and all 927 regression tests. S07B.7 complete for new reports.
 
 ## Remaining sprint work
 
