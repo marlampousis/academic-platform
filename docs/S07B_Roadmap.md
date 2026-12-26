@@ -4,7 +4,7 @@
 
 ## Verified checkpoint
 
-On `dc98275b60e38a051741436d955590b71f1386ec`, `python run_s07_regression.py` passed 726 unit and 160 integration tests (886 total, including the five storage tests) with zero failures, errors or skips. SMTP was disabled. The test database `academic_platform_test` matched head `c92df64a710e`. Development subsequently reached `c92df64a710e` at `b9048b4`. Both document records were preserved and all 34 table counts matched.
+On `b826d2af86c7383a570dfff82327dc58c2678839`, `python run_s07_regression.py` passed 728 unit and 165 integration tests (893 total, including the corrected candidate workflow) with zero failures, errors or skips. SMTP was disabled. The test database `academic_platform_test` matched head `c92df64a710e`. Development reached `c92df64a710e` at `b9048b4`. Both document records were preserved and all 34 table counts matched.
 
 ## Completed work
 
@@ -41,8 +41,8 @@ On `dc98275b60e38a051741436d955590b71f1386ec`, `python run_s07_regression.py` pa
 - [x] Pass all five snapshot storage tests and the full 886-test regression.
 - [x] Run `python s07b_snapshot_migration.py --upgrade-development` and confirm development matches head `c92df64a710e`. Retain the private backup.
 - [x] Implement one transaction for snapshot, status and in-app notification. Lock the application before validation, attachment edits and draft deletion. Limit uploads to 20 MiB each and submitted evidence to 50 MiB total.
-- [ ] Validate file-size boundaries, HTTP submission, rollback, duplicate submission and competing lock requests. Run both regression suites with SMTP disabled. Expect 893 tests if discovery is unchanged.
-- [ ] Exercise simultaneous requests through commit and confirm a waiting edit cannot change the submitted case.
+- [x] Validate file-size boundaries, HTTP submission, rollback, duplicate submission and competing lock requests. The corrected candidate workflow and all 893 tests passed.
+- [ ] Run the three tests in `test_s07b_submission_races.py` through commit on PostgreSQL. Verify two submissions and both orderings of attachment removal and submission. Run both suites with SMTP disabled (896 tests expected if discovery is unchanged).
 - [ ] S07B.7 Freeze submitted credentials and document versions. Prove edits and unlinking cannot change a submitted case or earlier evaluation.
 - [ ] S07B.8 Version approved requirements with source excerpts, priorities, approver and time. Apply one version consistently across candidates.
 - [ ] S07B.9 Link AI runs to evidence and requirement versions, provider, model, prompt version, raw findings and corrections.
