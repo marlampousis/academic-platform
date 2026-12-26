@@ -12,6 +12,7 @@ from app.users.models import User
 from app.users.router import get_current_user
 from app.profiles.service import get_profile_by_user_id
 
+from app.documents.evidence import router as evidence_router
 from app.documents.models import DOCX_MIME
 from app.documents.schemas import DocumentRead, DocumentTextRead
 from app.documents.service import (
@@ -29,6 +30,8 @@ router = APIRouter(
     tags=["Documents"]
 )
 
+
+router.include_router(evidence_router)
 
 UPLOAD_DIR = "uploads"
 
