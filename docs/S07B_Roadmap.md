@@ -4,7 +4,7 @@
 
 ## Verified checkpoint
 
-On `75073aff4c6454aaf39b735058c77a37a9210620`, `python run_s07_regression.py` passed 732 unit and 172 integration tests (904 total, including the eight evidence lookup tests) with zero failures, errors or skips. SMTP was disabled. The test database `academic_platform_test` matched head `c92df64a710e`. Development reached `c92df64a710e` at `b9048b4`. Both document records were preserved and all 34 table counts matched.
+On `e98d9e2b3d32676045c65de2dcc5bd596762f83b`, `python run_s07_regression.py` passed 732 unit and 179 integration tests (911 total, including the seven review API tests) with zero failures, errors or skips. SMTP was disabled. The test database `academic_platform_test` matched head `d3e870ba426f`. Development remained at `c92df64a710e`. Both migration rehearsals passed. The restored development copy preserved two document records and matched all 35 table counts after upgrade.
 
 ## Completed work
 
@@ -31,9 +31,10 @@ On `75073aff4c6454aaf39b735058c77a37a9210620`, `python run_s07_regression.py` pa
 - [x] Pass four selection tests, four PostgreSQL verification target tests and the 904-test regression.
 - [x] Implement versioned findings, reviewer identity, committee role, time and rejection reasons. Corrections append a new version. No automatic committee verdict.
 - [x] Add endpoints for a reviewer's own history, the submitted file and a new decision. Use expected_version=0 initially and the latest returned version for corrections.
-- [ ] Run python s07b_review_migration.py --upgrade-test from backend. Both rehearsals must pass before test upgrade to d3e870ba426f. Keep development at c92df64a710e until regression passes.
-- [ ] Pass seven HTTP integration tests in test_s07b_evidence_reviews.py and full regression (911 expected). Upgrade development only after success.
-- [ ] Test assigned and unassigned reviewers, cancellation, ownership, direct requests and unchanged data after denial.
+- [x] Rehearse both migrations and upgrade the test database with `python s07b_review_migration.py --upgrade-test`.
+- [x] Pass all seven review API tests and the 911-test regression. Verify independent findings, assigned and unassigned access, cancellation, stale versions, immutable history and submitted files.
+- [ ] Run `python s07b_review_migration.py --upgrade-development` from backend. Confirm the document count, table counts and Alembic revision `d3e870ba426f`. Keep the backup.
+- [ ] Build matching inputs from each reviewer's latest applicable finding. Show pending and conflicting evidence separately without assigning a committee verdict.
 - [ ] Pass evidence IDs and verification state into matching. Missing proof should prompt review. Never infer verification from an upload.
 - [ ] Rehearse any further schema changes and rerun regression.
 
@@ -49,7 +50,7 @@ On `75073aff4c6454aaf39b735058c77a37a9210620`, `python run_s07_regression.py` pa
 - [x] Validate file-size boundaries, HTTP submission, rollback, duplicate submission and competing lock requests. The corrected candidate workflow and all 893 tests passed.
 - [x] Verify duplicate submission and both orderings of attachment removal and submission through commit. All three PostgreSQL races passed.
 - [x] Pass 896 tests with zero failures, errors or skips.
-- [x] Implement binding to the submitted credential and file version. PostgreSQL validation pending.
+- [x] Validate binding to the submitted credential and file version in PostgreSQL.
 - [ ] Use frozen evidence for AI matching and prove later edits cannot change earlier evaluations. Flag missing historical snapshots for review.
 
 ## Remaining sprint work
