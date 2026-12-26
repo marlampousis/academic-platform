@@ -1,5 +1,4 @@
 import os
-import shutil
 from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
@@ -13,6 +12,7 @@ from app.users.router import get_current_user
 from app.profiles.service import get_profile_by_user_id
 
 from app.documents.evidence import router as evidence_router
+from app.documents.file_limits import EvidenceTooLarge, UPLOAD_DIR, read_limited
 from app.documents.models import DOCX_MIME
 from app.documents.schemas import DocumentRead, DocumentTextRead
 from app.documents.service import (
@@ -33,7 +33,6 @@ router = APIRouter(
 
 router.include_router(evidence_router)
 
-UPLOAD_DIR = "uploads"
 
 ALLOWED_FILE_TYPES = {
     "application/pdf": ".pdf",
@@ -78,7 +77,10 @@ def upload_document(
     try:
         with path.open("xb") as buffer:
             created = True
-            shutil.copyfileobj(file.file, buffer)
+            try:
+                buffer.write(read_limited(file.file))
+            except EvidenceTooLarge as exc:
+                raise HTTPException(413, "File exceeds 20 MiB") from exc
             if not buffer.tell():
                 raise HTTPException(422, "Empty file")
 
