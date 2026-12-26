@@ -12,6 +12,7 @@ from app.ai.schemas.evaluation_draft import (
 from app.ai.services.committee_matching_access_service import (
     CommitteeMatchingAccessDenied,
 )
+from app.ai.services.submitted_candidate import SubmittedEvidenceUnavailable
 from app.ai.services.evaluation_draft_review_context_service import (
     EvaluationDraftReviewContextError,
     build_evaluation_draft_review_context,
@@ -166,6 +167,9 @@ def generate_evaluation_draft(
             status_code=404,
             detail="Application unavailable",
         ) from exc
+
+    except SubmittedEvidenceUnavailable as exc:
+        raise HTTPException(409, "Submitted evidence unavailable. Manual review required.") from exc
 
     except EvaluationDraftReviewContextError as exc:
         raise HTTPException(
