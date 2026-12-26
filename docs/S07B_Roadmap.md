@@ -4,7 +4,7 @@
 
 ## Verified checkpoint
 
-On `e98d9e2b3d32676045c65de2dcc5bd596762f83b`, `python run_s07_regression.py` passed 732 unit and 179 integration tests (911 total, including the seven review API tests) with zero failures, errors or skips. SMTP was disabled. The test database `academic_platform_test` matched head `d3e870ba426f`. Development also reached `d3e870ba426f` at `19509fc`. The upgrade preserved two document records and matched all 35 table counts.
+On `de4b464b2d9889fd6e7bf4710cb78b8aeefcf7eb`, `python run_s07_regression.py` passed 738 unit and 183 integration tests (921 total, including the corrected experience test) with zero failures, errors or skips. SMTP was disabled. The test database `academic_platform_test` matched head `d3e870ba426f`. Development also reached `d3e870ba426f` at `19509fc`. The upgrade preserved two document records and matched all 35 table counts.
 
 ## Completed work
 
@@ -35,7 +35,7 @@ On `e98d9e2b3d32676045c65de2dcc5bd596762f83b`, `python run_s07_regression.py` pa
 - [x] Pass all seven review API tests and the 911-test regression. Verify independent findings, assigned and unassigned access, cancellation, stale versions, immutable history and submitted files.
 - [x] Run `python s07b_review_migration.py --upgrade-development` from backend. Confirm the document count, table counts and Alembic revision `d3e870ba426f`. Keep the backup.
 - [x] Implement internal per-link summaries from the latest finding per active eligible reviewer. Disagreement takes precedence over incomplete review. Keep committee findings separate from candidate-facing prompts.
-- [ ] Run six matching input tests and four PostgreSQL tests, then the isolated regression (921 expected if discovery is unchanged).
+- [x] Pass six matching input tests, four PostgreSQL tests and the isolated 921-test regression.
 - [ ] Connect summaries to the authorized committee assessment path. Preserve the review versions used for each assessment.
 - [ ] Pass evidence IDs and verification state into matching. Missing proof should prompt review. Never infer verification from an upload.
 - [ ] Rehearse any further schema changes and rerun regression.
@@ -54,7 +54,9 @@ On `e98d9e2b3d32676045c65de2dcc5bd596762f83b`, `python run_s07_regression.py` pa
 - [x] Pass 896 tests with zero failures, errors or skips.
 - [x] Validate binding to the submitted credential and file version in PostgreSQL.
 - [x] Implement frozen academic inputs for new matching requests after submission. Keep live draft previews and return 409 if submitted evidence is unavailable.
-- [ ] Verify PostgreSQL behavior. Bind historical report evidence drill-down to the version used when the report was created, including reports generated before submission.
+- [x] Verify frozen matching inputs in PostgreSQL. Preserve original course IDs and overlapping research durations after later edits.
+- [x] Implement per-report copies of cited academic records for new API-generated matching drafts and submitted matches. Older reports without copies retain the CURRENT_DATABASE_RECORDS source label.
+- [ ] Run four tests in test_s07b_matching_citations.py, two PostgreSQL tests in test_s07b_citation_history.py and the full isolated regression (927 expected if discovery is unchanged).
 
 ## Remaining sprint work
 
