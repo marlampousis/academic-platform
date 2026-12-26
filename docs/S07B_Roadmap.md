@@ -4,7 +4,7 @@
 
 ## Verified checkpoint
 
-On `82ab1f80e45e7c4cb2f770c3b9ddbb8e37300f10` the clean isolated run of `python run_s07_regression.py` passed 722 unit and 146 integration tests (868 total) with zero failures, errors or skips. The four focused evidence-link tests are included. PostgreSQL database `academic_platform_test` matched revision `b71e309ad264` with SMTP disabled. Development subsequently reached `b71e309ad264` at commit `4322198`. Both document records were preserved and all 33 table counts matched.
+On `e2470107b73983d454274e826d4ce8b504ae5ac5` the clean isolated run of `python run_s07_regression.py` passed 726 unit and 150 integration tests (876 total) with zero failures, errors or skips. The eight focused decision and access tests are included. PostgreSQL database `academic_platform_test` matched revision `b71e309ad264` with SMTP disabled. Development reached `b71e309ad264` at commit `4322198`. Both document records were preserved and all 33 table counts matched.
 
 ## Completed work
 
@@ -24,7 +24,7 @@ On `82ab1f80e45e7c4cb2f770c3b9ddbb8e37300f10` the clean isolated run of `python 
 - [x] Pass all four tests in `test_s07b_evidence_links.py` and the full 868-test regression.
 - [x] Run `python s07b_evidence_migration.py --upgrade-development` and check revision and previous table counts. Retain private backups. Downgrade refuses to discard populated links.
 - [x] Validate decision input and reject client-supplied identity and audit metadata. Add a role-configurable assignment check without enabling writes.
-- [ ] Verify the four decision tests and four PostgreSQL access tests in the full isolated regression.
+- [x] Verify the four decision tests and four PostgreSQL access tests in the full isolated regression.
 - [ ] Define who may verify evidence and in which application context. Keep a candidate's link separate from a verification decision.
 - [ ] Freeze the evidence version at submission before enabling writes. Coordinate with S07B.7 so a profile edit cannot silently change the record under review.
 - [ ] Store verification state, verifier, timestamp and rejection reason. Preserve history on edits or unlinking.
@@ -34,6 +34,8 @@ On `82ab1f80e45e7c4cb2f770c3b9ddbb8e37300f10` the clean isolated run of `python 
 
 ## Remaining sprint work
 
+- [x] S07B.7 Implement read-only draft metadata collection. Include only attached documents and scope credential links to them. No file bytes or permanent snapshot are stored yet.
+- [ ] Run the five PostgreSQL tests in `test_s07b_evidence_snapshot.py` and full regression. Confirm 881 tests if discovery is unchanged.
 - [ ] S07B.7 Freeze submitted credentials and document versions. Prove edits and unlinking cannot change a submitted case or earlier evaluation.
 - [ ] S07B.8 Version approved requirements with source excerpts, priorities, approver and time. Apply one version consistently across candidates.
 - [ ] S07B.9 Link AI runs to evidence and requirement versions, provider, model, prompt version, raw findings and corrections.
