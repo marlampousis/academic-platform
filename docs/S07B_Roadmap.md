@@ -4,7 +4,7 @@
 
 ## Verified checkpoint
 
-On `83acc2312f609c8c3cf47b0dec549b2531beb528`, `python run_s07_regression.py` passed 746 unit and 188 integration tests (934 total, including all seven committee input and summary tests) with zero failures, errors or skips. SMTP was disabled. The test database `academic_platform_test` matched head `d3e870ba426f`. Development also reached `d3e870ba426f` at `19509fc`. The upgrade preserved two document records and matched all 35 table counts.
+On `97da0dbbfd03395426858cecaa475f666de5a0af`, `python run_s07_regression.py` passed 757 unit and 188 integration tests (945 total, including all eleven requirement preparation tests) with zero failures, errors or skips. SMTP was disabled. The test database `academic_platform_test` matched head `d3e870ba426f`. Development also reached `d3e870ba426f` at `19509fc`. The upgrade preserved two document records and matched all 35 table counts.
 
 ## Completed work
 
@@ -66,8 +66,10 @@ On `83acc2312f609c8c3cf47b0dec549b2531beb528`, `python run_s07_regression.py` pa
 
 - [x] Confirm that only SUPER_ADMIN may approve requirements. Committee scoring and evidence review permissions remain unchanged.
 - [x] Prepare a detached version payload and validate position identity, source text, priorities and duplicates. Eleven focused tests passed locally.
-- [ ] Run both suites (945 expected if discovery is unchanged).
-- [ ] Store the extraction source and immutable approved versions with server-recorded approver and timestamp. Rehearse the migration.
+- [x] Pass all 945 regression tests.
+- [x] Add storage for immutable source and requirement versions, active SUPER_ADMIN reference and database timestamp. Seven tests and the migration cycle passed against a minimal PostgreSQL fixture.
+- [ ] Rehearse both restored archives and upgrade academic_platform_test to e4a712bc5930. Run seven storage tests and both suites (952 expected).
+- [ ] Back up, rehearse and upgrade development once test regression passes.
 - [ ] Enforce SUPER_ADMIN approval in the API and recheck the advert under lock. Test stale drafts, unauthorized writes and concurrent approvals.
 - [ ] Bind matching to one approved version per recruitment round. Test two candidates, later advert edits and missing approvals. Preserve historical reports.
 
