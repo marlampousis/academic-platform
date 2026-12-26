@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from langchain_google_genai import ChatGoogleGenerativeAI
 from sqlalchemy.orm import Session
 
+from app.ai.services.submitted_candidate import SubmittedEvidenceUnavailable
 from app.ai.schemas.matching import AcademicMatchingDraft
 from app.ai.services.academic_matching_service import (
     AcademicMatchingError,
@@ -145,10 +146,13 @@ def generate_matching_draft(
 
     try:
         # 3. Load the candidate and position.
-        context = get_application_matching_context(
-            db,
-            application_id=application_id,
-        )
+        try:
+            context = get_application_matching_context(db, application_id=application_id)
+        except SubmittedEvidenceUnavailable as exc:
+            raise HTTPException(
+                status_code=409,
+                detail="Submitted evidence is unavailable or inconsistent. Manual review required.",
+            ) from exc
 
         # 4. Extract the advertised position requirements.
         requirements_service = (
