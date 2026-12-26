@@ -26,7 +26,9 @@ from app.applications.schemas import (
     ApplicationValidationRead,
 )
 
+from app.documents.file_limits import EvidenceTooLarge
 from app.applications.service import (
+    SnapshotUnavailable,
     create_application,
     delete_application,
     get_application_by_id,
@@ -37,7 +39,6 @@ from app.applications.service import (
 )
 
 from app.notifications.service import (
-    notify_application_submitted,
     notify_missing_documents,
 )
 
@@ -197,6 +198,7 @@ def submit_current_application(
     application = get_application_by_id(
         db,
         application_id,
+        for_update=True,
     )
 
     if not application:
@@ -247,17 +249,13 @@ def submit_current_application(
             },
         )
 
-    submitted_application = submit_application(
-        db,
-        application,
-    )
+    try:
+        submitted_application = submit_application(db, application)
+    except EvidenceTooLarge as exc:
+        raise HTTPException(413, "Evidence exceeds 20 MiB per file or 50 MiB total") from exc
+    except SnapshotUnavailable as exc:
+        raise HTTPException(409, "Evidence unavailable. Check your attachments and retry.") from exc
 
-    notify_application_submitted(
-        db=db,
-        user_id=application.user_id,
-        application_id=application.id,
-    )
-    
     subject, body = application_submitted_email(
         application.id
     )
@@ -311,6 +309,7 @@ def remove_application(
     application = get_application_by_id(
         db,
         application_id,
+        for_update=True,
     )
 
     if not application:
