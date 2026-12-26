@@ -4,7 +4,7 @@
 
 ## Verified checkpoint
 
-On `e2470107b73983d454274e826d4ce8b504ae5ac5` the clean isolated run of `python run_s07_regression.py` passed 726 unit and 150 integration tests (876 total) with zero failures, errors or skips. The eight focused decision and access tests are included. PostgreSQL database `academic_platform_test` matched revision `b71e309ad264` with SMTP disabled. Development reached `b71e309ad264` at commit `4322198`. Both document records were preserved and all 33 table counts matched.
+On `065825490e9bed376b6878261b09c1bed55575a4` the clean isolated run of `python run_s07_regression.py` passed 726 unit and 155 integration tests (881 total) with zero failures, errors or skips. The five focused draft-evidence tests are included. PostgreSQL database `academic_platform_test` matched revision `b71e309ad264` with SMTP disabled. Development reached `b71e309ad264` at commit `4322198`. Both document records were preserved and all 33 table counts matched.
 
 ## Completed work
 
@@ -34,8 +34,12 @@ On `e2470107b73983d454274e826d4ce8b504ae5ac5` the clean isolated run of `python 
 
 ## Remaining sprint work
 
-- [x] S07B.7 Implement read-only draft metadata collection. Include only attached documents and scope credential links to them. No file bytes or permanent snapshot are stored yet.
-- [ ] Run the five PostgreSQL tests in `test_s07b_evidence_snapshot.py` and full regression. Confirm 881 tests if discovery is unchanged.
+- [x] S07B.7 Implement read-only draft metadata collection. Include only attached documents and scope credential links to them.
+- [x] Pass the five PostgreSQL draft evidence tests and full regression (881 total).
+- [x] Add storage for one immutable snapshot per application with ordered binary file copies. No historical backfill. The public submission handler is still unchanged.
+- [ ] Run `python s07b_snapshot_migration.py --upgrade-test` from backend. Confirm rehearsal and test revision `c92df64a710e` with development still at `b71e309ad264`.
+- [ ] Run the five tests in `test_s07b_snapshot_storage.py` and full regression with SMTP disabled. Expect 886 tests if discovery is unchanged.
+- [ ] After validation, upgrade development. Connect storage to submission in one transaction, coordinate attachment edits, bound file sizes and test concurrent requests.
 - [ ] S07B.7 Freeze submitted credentials and document versions. Prove edits and unlinking cannot change a submitted case or earlier evaluation.
 - [ ] S07B.8 Version approved requirements with source excerpts, priorities, approver and time. Apply one version consistently across candidates.
 - [ ] S07B.9 Link AI runs to evidence and requirement versions, provider, model, prompt version, raw findings and corrections.
