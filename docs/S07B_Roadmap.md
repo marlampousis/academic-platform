@@ -36,11 +36,13 @@ On `dc98275b60e38a051741436d955590b71f1386ec`, `python run_s07_regression.py` pa
 
 - [x] S07B.7 Implement read-only draft metadata collection. Include only attached documents and scope credential links to them.
 - [x] Pass the five PostgreSQL draft evidence tests and full regression (881 total).
-- [x] Add storage for one immutable snapshot per application with ordered binary file copies. No historical backfill. The public submission handler is still unchanged.
+- [x] Add storage for one immutable snapshot per application with ordered binary file copies. No historical backfill.
 - [x] Run `python s07b_snapshot_migration.py --upgrade-test`. Both restore rehearsals passed upgrade, downgrade and re-upgrade. The development copy retained two document records. The test upgrade matched 34 table counts.
 - [x] Pass all five snapshot storage tests and the full 886-test regression.
-- [ ] Run `python s07b_snapshot_migration.py --upgrade-development` and confirm development matches head `c92df64a710e`. Retain the private backup.
-- [ ] Connect storage to submission in one transaction, coordinate attachment edits, bound file sizes and test concurrent requests.
+- [x] Run `python s07b_snapshot_migration.py --upgrade-development` and confirm development matches head `c92df64a710e`. Retain the private backup.
+- [x] Implement one transaction for snapshot, status and in-app notification. Lock the application before validation, attachment edits and draft deletion. Limit uploads to 20 MiB each and submitted evidence to 50 MiB total.
+- [ ] Validate file-size boundaries, HTTP submission, rollback, duplicate submission and competing lock requests. Run both regression suites with SMTP disabled. Expect 893 tests if discovery is unchanged.
+- [ ] Exercise simultaneous requests through commit and confirm a waiting edit cannot change the submitted case.
 - [ ] S07B.7 Freeze submitted credentials and document versions. Prove edits and unlinking cannot change a submitted case or earlier evaluation.
 - [ ] S07B.8 Version approved requirements with source excerpts, priorities, approver and time. Apply one version consistently across candidates.
 - [ ] S07B.9 Link AI runs to evidence and requirement versions, provider, model, prompt version, raw findings and corrections.
