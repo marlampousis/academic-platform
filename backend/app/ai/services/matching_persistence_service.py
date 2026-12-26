@@ -1,6 +1,7 @@
 
 from sqlalchemy.orm import Session
 
+from app.ai.services.matching_citations import capture_citations
 from app.ai.models import AIRun, AIArtifact, utc_now
 from app.ai.schemas.matching import (
     AcademicMatchingDraft,
@@ -54,6 +55,7 @@ def complete_matching_run(
     requirements: PositionRequirements,
     draft: AcademicMatchingDraft,
     latency_ms: int,
+    context=None,
 ) -> int:
     """Atomically save the matching draft and successful run."""
 
@@ -88,6 +90,8 @@ def complete_matching_run(
             status="REVIEW_REQUIRED",
             version=1,
             payload_json={
+                **({"cited_evidence": capture_citations(context, draft, user_id)}
+                   if context is not None else {}),
                 "position_requirements": (
                     requirements.model_dump(mode="json")
                 ),
