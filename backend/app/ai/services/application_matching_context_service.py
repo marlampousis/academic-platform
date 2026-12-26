@@ -4,7 +4,9 @@ from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
-from app.applications.models import Application
+from app.profiles.models import AcademicProfile
+from app.applications.models import Application, SubmissionSnapshot
+from app.ai.services.submitted_candidate import submitted_candidate, SubmittedEvidenceUnavailable
 from app.ai.schemas.candidate_context import CandidateAcademicContext
 from app.ai.services.candidate_context_service import (
     get_candidate_academic_context,
@@ -49,11 +51,18 @@ def get_application_matching_context(
             "Application not found"
         )
 
-    candidate = get_candidate_academic_context(
-        db,
-        profile_id=application.profile_id,
-        expected_user_id=application.user_id,
-    )
+    if application.status == "DRAFT" and getattr(application, "submitted_at", None) is None:
+        candidate = get_candidate_academic_context(
+            db, profile_id=application.profile_id, expected_user_id=application.user_id,
+        )
+    else:
+        owner = db.query(AcademicProfile.user_id).filter(AcademicProfile.id == application.profile_id).scalar()
+        if owner != application.user_id:
+            raise SubmittedEvidenceUnavailable()
+        snapshot = db.get(SubmissionSnapshot, application_id)
+        if snapshot is None:
+            raise SubmittedEvidenceUnavailable()
+        candidate = submitted_candidate(application, snapshot.evidence)
 
     position = get_position_context(
         db,
