@@ -4,7 +4,7 @@
 
 ## Verified checkpoint
 
-On `dc98275b60e38a051741436d955590b71f1386ec`, `python run_s07_regression.py` passed 726 unit and 160 integration tests (886 total, including the five storage tests) with zero failures, errors or skips. SMTP was disabled. The test database `academic_platform_test` matched head `c92df64a710e`. Development was still at `b71e309ad264`.
+On `dc98275b60e38a051741436d955590b71f1386ec`, `python run_s07_regression.py` passed 726 unit and 160 integration tests (886 total, including the five storage tests) with zero failures, errors or skips. SMTP was disabled. The test database `academic_platform_test` matched head `c92df64a710e`. Development subsequently reached `c92df64a710e` at `b9048b4`. Both document records were preserved and all 34 table counts matched.
 
 ## Completed work
 
