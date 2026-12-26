@@ -1,8 +1,10 @@
 import os
 import shutil
+from pathlib import Path
+from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -10,6 +12,7 @@ from app.users.models import User
 from app.users.router import get_current_user
 from app.profiles.service import get_profile_by_user_id
 
+from app.documents.models import DOCX_MIME
 from app.documents.schemas import DocumentRead, DocumentTextRead
 from app.documents.service import (
     create_document,
@@ -31,7 +34,7 @@ UPLOAD_DIR = "uploads"
 
 ALLOWED_FILE_TYPES = {
     "application/pdf": ".pdf",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx"
+    DOCX_MIME: ".docx"
 }
 
 
@@ -43,7 +46,8 @@ ALLOWED_FILE_TYPES = {
 def upload_document(
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    document_type_id: Annotated[int | None, Form(gt=0, le=2147483647)] = None,
 ):
     if file.content_type not in ALLOWED_FILE_TYPES:
         raise HTTPException(
@@ -51,40 +55,46 @@ def upload_document(
             detail="Only PDF and DOCX files are allowed"
         )
 
-    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    name = (file.filename or "").strip()
+    if not name or len(name) > 255 or "\x00" in name:
+        raise HTTPException(422, "Invalid file name")
 
-    extension = ALLOWED_FILE_TYPES[file.content_type]
-    unique_file_name = f"{uuid4()}{extension}"
-    file_path = os.path.join(UPLOAD_DIR, unique_file_name)
-
-    with open(file_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
+    # Older clients omit the form field when uploading a CV.
+    selector = (DocumentType.code == "CV" if document_type_id is None
+                else DocumentType.id == document_type_id)
+    kind = db.query(DocumentType).filter(selector, DocumentType.is_active.is_(True)).first()
+    if kind is None:
+        if document_type_id is None:
+            raise HTTPException(503, "No active CV document type is configured")
+        raise HTTPException(422, "Unknown or inactive document type")
 
     profile = get_profile_by_user_id(db, current_user.id)
-    
-    cv_document_type = (
-        db.query(DocumentType)
-        .filter(DocumentType.code == "CV")
-        .first()
-    )
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    path = Path(UPLOAD_DIR) / f"{uuid4()}{ALLOWED_FILE_TYPES[file.content_type]}"
+    created = False
+    try:
+        with path.open("xb") as buffer:
+            created = True
+            shutil.copyfileobj(file.file, buffer)
+            if not buffer.tell():
+                raise HTTPException(422, "Empty file")
 
-    if not cv_document_type:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="CV document type is not configured",
+        return create_document(
+            db=db,
+            user_id=current_user.id,
+            profile_id=profile.id if profile else None,
+            file_name=name,
+            file_path=str(path),
+            file_type=file.content_type,
+            document_type_id=kind.id,
         )
-
-    document = create_document(
-        db=db,
-        user_id=current_user.id,
-        profile_id=profile.id if profile else None,
-        file_name=file.filename,
-        file_path=file_path,
-        file_type=file.content_type,
-        document_type_id=cv_document_type.id,
-    )
-
-    return document
+    except Exception:
+        try:
+            db.rollback()
+        finally:
+            if created:
+                path.unlink(missing_ok=True)
+        raise
 
 
 @router.get("/me", response_model=list[DocumentRead])
