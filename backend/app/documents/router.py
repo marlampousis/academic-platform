@@ -11,6 +11,7 @@ from app.users.models import User
 from app.users.router import get_current_user
 from app.profiles.service import get_profile_by_user_id
 
+from app.documents.reviews import router as reviews_router
 from app.documents.evidence import router as evidence_router
 from app.documents.file_limits import EvidenceTooLarge, UPLOAD_DIR, read_limited
 from app.documents.models import DOCX_MIME
@@ -32,6 +33,7 @@ router = APIRouter(
 
 
 router.include_router(evidence_router)
+router.include_router(reviews_router)
 
 
 ALLOWED_FILE_TYPES = {
