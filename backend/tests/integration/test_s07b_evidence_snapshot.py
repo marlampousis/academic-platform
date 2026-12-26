@@ -18,7 +18,7 @@ class TestDraftEvidence(unittest.TestCase):
         stack = ExitStack()
         self.addCleanup(stack.close)
         fx = stack.enter_context(evaluation_concurrency_fixture(pending_decisions=True))
-        _, self.db = stack.enter_context(isolated_api_client())
+        self.client, self.db = stack.enter_context(isolated_api_client())
         self.owner, self.other = fx["candidate_id"], fx["other_id"]
         self.app = fx["application_id"]
         self.profile = self.execute("""
