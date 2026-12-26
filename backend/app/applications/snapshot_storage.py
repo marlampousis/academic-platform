@@ -13,6 +13,7 @@ from app.application_documents.models import ApplicationDocument
 from app.applications.evidence_snapshot import collect_draft_evidence
 from app.applications.models import Application, SubmissionSnapshot
 from app.documents.models import Document
+from app.documents.file_limits import MAX_SNAPSHOT_BYTES, read_limited
 
 
 def stage_snapshot(db: Session, *, application_id: int, owner_id: int, upload_dir: Path):
@@ -37,11 +38,14 @@ def stage_snapshot(db: Session, *, application_id: int, owner_id: int, upload_di
         raise ValueError("Attachment set changed")
 
     contents = []
+    remaining = MAX_SNAPSHOT_BYTES
     for row, item in zip(files, evidence["documents"]):
         path = Path(row.file_path)
         if path.is_symlink() or path.resolve().parent != upload_dir.resolve() or not path.is_file():
             raise ValueError("Attachment unavailable")
-        data = path.read_bytes()
+        with path.open("rb") as stream:
+            data = read_limited(stream, remaining)
+        remaining -= len(data)
         if not data:
             raise ValueError("Empty attachment")
         item["size_bytes"] = len(data)
