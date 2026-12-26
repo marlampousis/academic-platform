@@ -1,13 +1,15 @@
-from sqlalchemy.orm import Session
+from datetime import date, datetime
+from pathlib import Path
 
 from app.applications.models import Application
-
-from datetime import date, datetime
+from app.applications.snapshot_storage import stage_snapshot
+from app.notifications.service import notify_application_submitted
 
 from sqlalchemy.orm import Session
 
 from app.application_documents.models import ApplicationDocument
 from app.documents.models import Document
+from app.documents.file_limits import EvidenceTooLarge, UPLOAD_DIR
 from app.position_required_documents.models import PositionRequiredDocument
 
 def create_application(
@@ -33,12 +35,14 @@ def create_application(
 def get_application_by_id(
     db: Session,
     application_id: int,
+    *,
+    for_update: bool = False,
 ):
-    return (
-        db.query(Application)
-        .filter(Application.id == application_id)
-        .first()
-    )
+    query = db.query(Application).filter(Application.id == application_id)
+    if for_update:
+        # Refresh cached objects after waiting behind a concurrent submitter.
+        query = query.populate_existing().with_for_update(of=Application)
+    return query.first()
 
 
 def get_application_by_user_and_position(
@@ -194,15 +198,26 @@ def validate_application(
     }
 
 
-def submit_application(
-    db: Session,
-    application: Application,
-):
-    application.status = "SUBMITTED"
-    application.submitted_at = datetime.utcnow()
-    application.updated_at = datetime.utcnow()
+class SnapshotUnavailable(Exception):
+    pass
 
-    db.commit()
-    db.refresh(application)
 
-    return application    
+def submit_application(db: Session, application: Application):
+    """The owner and submission requirements were checked under the draft lock."""
+    try:
+        try:
+            stage_snapshot(db, application_id=application.id, owner_id=application.user_id,
+                           upload_dir=Path(UPLOAD_DIR))
+        except EvidenceTooLarge:
+            raise
+        except (ValueError, OSError) as exc:
+            raise SnapshotUnavailable() from exc
+        application.status = "SUBMITTED"
+        application.submitted_at = application.updated_at = datetime.utcnow()
+        notify_application_submitted(db=db, user_id=application.user_id,
+                                     application_id=application.id, commit=False)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return application
