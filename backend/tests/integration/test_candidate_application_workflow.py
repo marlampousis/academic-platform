@@ -28,7 +28,6 @@ class TestCandidateApplicationWorkflow(unittest.TestCase):
         with (
             patch("app.applications.router.send_email"),
             patch("app.application_reviews.router.send_email"),
-            patch("app.applications.router.notify_application_submitted"),
             patch("app.application_reviews.router.notify_application_status_changed"),
             patch("app.committee_applications.router.send_email"),
             patch("app.committee_applications.router.notify_application_assigned"),
@@ -338,6 +337,26 @@ class TestCandidateApplicationWorkflow(unittest.TestCase):
                 submitted.json()["status"],
                 "SUBMITTED",
             )
+
+            # Keep database notifications real. Only external delivery is mocked
+            # during submission. Both records must belong to this candidate.
+            snapshot = db.execute(
+                text("""
+                    SELECT evidence FROM submission_snapshots
+                    WHERE application_id = :application_id
+                """),
+                {"application_id": application_id},
+            ).scalar_one()
+            self.assertEqual(snapshot["application_id"], application_id)
+            self.assertEqual(snapshot["profile"]["id"], profile_id)
+            self.assertEqual(snapshot["documents"], [])
+            notification_id = db.execute(
+                text("""
+                    SELECT id FROM notifications
+                    WHERE user_id = :candidate_id AND type = 'APPLICATION_SUBMITTED'
+                """),
+                {"candidate_id": candidate_id},
+            ).scalar_one()
 
             # 10. Candidate must not have admin permissions.
             forbidden = client.patch(
@@ -1059,8 +1078,18 @@ class TestCandidateApplicationWorkflow(unittest.TestCase):
             self.assertEqual(stored_result.decision, "SELECTED")
             self.assertEqual(stored_result.decided_by, admin_id)
 
-        # 26. Verify rollback AFTER the entire workflow.
+        # 47. Verify rollback after the entire workflow.
         with test_engine.connect() as connection:
+            remaining_submission = connection.execute(
+                text("""
+                    SELECT EXISTS (SELECT 1 FROM submission_snapshots
+                                   WHERE application_id = :application_id),
+                           EXISTS (SELECT 1 FROM notifications WHERE id = :notification_id)
+                """),
+                {"application_id": application_id, "notification_id": notification_id},
+            ).one()
+            self.assertEqual(tuple(remaining_submission), (False, False))
+
             remaining_users = connection.execute(
                 text("""
                     SELECT COUNT(*)
