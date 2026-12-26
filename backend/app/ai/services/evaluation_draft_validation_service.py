@@ -21,6 +21,7 @@ class EvaluationDraftContext:
 
     # Academic records authorized for this candidate.
     allowed_evidence: frozenset[tuple[str, int]]
+    verification: dict | None = None
 
 
 def validate_evaluation_draft(
