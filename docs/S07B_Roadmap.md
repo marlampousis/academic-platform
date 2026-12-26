@@ -4,7 +4,7 @@
 
 ## Verified checkpoint
 
-On `6f02365048bcbfae0379cced52ec1d9863630ba6`, `python run_s07_regression.py` passed 742 unit and 185 integration tests (927 total, including all six historical citation tests) with zero failures, errors or skips. SMTP was disabled. The test database `academic_platform_test` matched head `d3e870ba426f`. Development also reached `d3e870ba426f` at `19509fc`. The upgrade preserved two document records and matched all 35 table counts.
+On `83acc2312f609c8c3cf47b0dec549b2531beb528`, `python run_s07_regression.py` passed 746 unit and 188 integration tests (934 total, including all seven committee input and summary tests) with zero failures, errors or skips. SMTP was disabled. The test database `academic_platform_test` matched head `d3e870ba426f`. Development also reached `d3e870ba426f` at `19509fc`. The upgrade preserved two document records and matched all 35 table counts.
 
 ## Completed work
 
@@ -38,7 +38,7 @@ On `6f02365048bcbfae0379cced52ec1d9863630ba6`, `python run_s07_regression.py` pa
 - [x] Pass six matching input tests, four PostgreSQL tests and the isolated 921-test regression.
 - [x] Implement committee assessment summaries with frozen record IDs and document IDs. Include findings from all active assigned roles. Keep AI draft generation restricted to chairs and members under the existing access rules.
 - [x] Save the eligible membership IDs and latest review IDs and versions in the assessment audit. Only send the document-level summaries to the model.
-- [ ] Verify four summary tests and three PostgreSQL committee input tests. Run both regression suites (934 expected if discovery is unchanged).
+- [x] Pass four summary tests, three PostgreSQL committee input tests and all 934 regression tests.
 - [ ] Verify private review data stays out of the candidate matching path. Check treatment of disputed evidence in the AI evaluation pilot.
 - [ ] Rehearse any further schema changes and rerun regression.
 
@@ -62,7 +62,17 @@ On `6f02365048bcbfae0379cced52ec1d9863630ba6`, `python run_s07_regression.py` pa
 
 ## Remaining sprint work
 
-- [ ] S07B.8 Version approved requirements with source excerpts, priorities, approver and time. Apply one version consistently across candidates.
+### S07B.8 Shared position requirements
+
+- [x] Confirm that only SUPER_ADMIN may approve requirements. Committee scoring and evidence review permissions remain unchanged.
+- [x] Prepare a detached version payload and validate position identity, source text, priorities and duplicates. Eleven focused tests passed locally.
+- [ ] Run both suites (945 expected if discovery is unchanged).
+- [ ] Store the extraction source and immutable approved versions with server-recorded approver and timestamp. Rehearse the migration.
+- [ ] Enforce SUPER_ADMIN approval in the API and recheck the advert under lock. Test stale drafts, unauthorized writes and concurrent approvals.
+- [ ] Bind matching to one approved version per recruitment round. Test two candidates, later advert edits and missing approvals. Preserve historical reports.
+
+### Final checks
+
 - [ ] S07B.9 Link AI runs to evidence and requirement versions, provider, model, prompt version, raw findings and corrections.
 - [ ] S07B.10 Verify migration history, backups and regression evidence. Review the diff before merging into feature/langchain-ai-layer.
 
