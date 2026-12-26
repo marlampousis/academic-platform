@@ -4,7 +4,7 @@
 
 ## Verified checkpoint
 
-On `137e98a6b14c40b428470e1ced7db9dc5de49563`, `python run_s07_regression.py` passed 728 unit and 168 integration tests (896 total, including all three submission races) with zero failures, errors or skips. SMTP was disabled. The test database `academic_platform_test` matched head `c92df64a710e`. Development reached `c92df64a710e` at `b9048b4`. Both document records were preserved and all 34 table counts matched.
+On `75073aff4c6454aaf39b735058c77a37a9210620`, `python run_s07_regression.py` passed 732 unit and 172 integration tests (904 total, including the eight evidence lookup tests) with zero failures, errors or skips. SMTP was disabled. The test database `academic_platform_test` matched head `c92df64a710e`. Development reached `c92df64a710e` at `b9048b4`. Both document records were preserved and all 34 table counts matched.
 
 ## Completed work
 
@@ -25,11 +25,14 @@ On `137e98a6b14c40b428470e1ced7db9dc5de49563`, `python run_s07_regression.py` pa
 - [x] Run `python s07b_evidence_migration.py --upgrade-development` and check revision and previous table counts. Retain private backups. Downgrade refuses to discard populated links.
 - [x] Validate decision input and reject client-supplied identity and audit metadata. Add a role-configurable assignment check without enabling writes.
 - [x] Verify the four decision tests and four PostgreSQL access tests in the full isolated regression.
-- [ ] Define who may verify evidence and in which application context. Keep a candidate's link separate from a verification decision.
+- [x] All active assigned reviewers (chair, member and secretary) may verify submitted evidence during evaluation. Each records an individual finding.
 - [x] Freeze the evidence version at submission. Later profile changes do not rewrite the snapshot.
-- [x] Implement internal lookup of a submitted credential and its exact attached file under a server-supplied role policy. No verification endpoint or decision writes are enabled.
-- [ ] Run the four selection tests and four PostgreSQL verification target tests. Run full regression with SMTP disabled. Expect 904 tests if discovery is unchanged.
-- [ ] Store verification state, verifier, timestamp and rejection reason. Preserve history on edits or unlinking.
+- [x] Implement internal lookup of a submitted credential and its exact attached file under a server-supplied role policy.
+- [x] Pass four selection tests, four PostgreSQL verification target tests and the 904-test regression.
+- [x] Implement versioned findings, reviewer identity, committee role, time and rejection reasons. Corrections append a new version. No automatic committee verdict.
+- [x] Add endpoints for a reviewer's own history, the submitted file and a new decision. Use expected_version=0 initially and the latest returned version for corrections.
+- [ ] Run python s07b_review_migration.py --upgrade-test from backend. Both rehearsals must pass before test upgrade to d3e870ba426f. Keep development at c92df64a710e until regression passes.
+- [ ] Pass seven HTTP integration tests in test_s07b_evidence_reviews.py and full regression (911 expected). Upgrade development only after success.
 - [ ] Test assigned and unassigned reviewers, cancellation, ownership, direct requests and unchanged data after denial.
 - [ ] Pass evidence IDs and verification state into matching. Missing proof should prompt review. Never infer verification from an upload.
 - [ ] Rehearse any further schema changes and rerun regression.
@@ -46,7 +49,7 @@ On `137e98a6b14c40b428470e1ced7db9dc5de49563`, `python run_s07_regression.py` pa
 - [x] Validate file-size boundaries, HTTP submission, rollback, duplicate submission and competing lock requests. The corrected candidate workflow and all 893 tests passed.
 - [x] Verify duplicate submission and both orderings of attachment removal and submission through commit. All three PostgreSQL races passed.
 - [x] Pass 896 tests with zero failures, errors or skips.
-- [ ] Bind stored reviewer decisions to the submitted credential and file version.
+- [x] Implement binding to the submitted credential and file version. PostgreSQL validation pending.
 - [ ] Use frozen evidence for AI matching and prove later edits cannot change earlier evaluations. Flag missing historical snapshots for review.
 
 ## Remaining sprint work
@@ -55,4 +58,4 @@ On `137e98a6b14c40b428470e1ced7db9dc5de49563`, `python run_s07_regression.py` pa
 - [ ] S07B.9 Link AI runs to evidence and requirement versions, provider, model, prompt version, raw findings and corrections.
 - [ ] S07B.10 Verify migration history, backups and regression evidence. Review the diff before merging into feature/langchain-ai-layer.
 
-All active committee members including the secretary score. Verification authority is a separate decision. Leave equal-score policy pending supervisor guidance. Keep the current frontend during S07B.
+All active committee members including the secretary score. All three roles can also verify evidence independently. Leave equal-score policy pending supervisor guidance. Keep the current frontend during S07B.
