@@ -23,8 +23,9 @@ def create_document(
     )
 
     db.add(document)
-    db.commit()
+    db.flush()
     db.refresh(document)
+    db.commit()
 
     return document
 
