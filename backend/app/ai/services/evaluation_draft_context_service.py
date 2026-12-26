@@ -3,6 +3,8 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
+from app.ai.services.assessment_evidence_loader import load_assessment_evidence
+
 from app.ai.services.application_matching_context_service import (
     ApplicationMatchingContext,
     get_application_matching_context,
@@ -102,6 +104,7 @@ def build_authorized_evaluation_draft_context(
         committee_assignment_id=access.assignment_id,
         active_criteria=criteria,
         allowed_evidence=evidence,
+        verification=load_assessment_evidence(db, access=access, allowed=evidence),
     )
 
     return AuthorizedEvaluationDraftContext(
