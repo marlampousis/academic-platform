@@ -36,7 +36,9 @@ def build_evaluation_draft_artifact_payload(
         context=validation_context,
     )
 
+    verification = getattr(validation_context, "verification", None)
     return {
+        **({"verification_audit": verification} if verification else {}),
         "schema_version": 1,
         "source_matching_artifact_id": (
             source_matching_artifact_id
