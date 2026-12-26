@@ -4,7 +4,7 @@
 
 ## Verified checkpoint
 
-On fd9c194 the clean isolated run of `python run_s07_regression.py` passed 722 unit and 142 integration tests with zero failures, errors or skips. The six upload tests are included. PostgreSQL database `academic_platform_test` matched revision `a6c53720bfe1` with SMTP disabled.
+On `82ab1f80e45e7c4cb2f770c3b9ddbb8e37300f10` the clean isolated run of `python run_s07_regression.py` passed 722 unit and 146 integration tests (868 total) with zero failures, errors or skips. The four focused evidence-link tests are included. PostgreSQL database `academic_platform_test` matched revision `b71e309ad264` with SMTP disabled. Development remained at `a6c53720bfe1`.
 
 ## Completed work
 
@@ -19,10 +19,10 @@ On fd9c194 the clean isolated run of `python run_s07_regression.py` passed 722 u
 - [x] Inspect upload and attachment handling.
 - [x] Support active document types, CV compatibility, DOCX and failed upload cleanup.
 - [x] Pass six focused upload tests and both regression suites.
-- [x] Implement owner-only list, link and unlink for degrees, publications, research projects and teaching records. Code through 46f7f99 awaits PostgreSQL validation.
-- [ ] From backend run `python s07b_evidence_migration.py --upgrade-test`. Require both backup restores and upgrade, downgrade and re-upgrade rehearsals to pass before test upgrade to `b71e309ad264`. Keep development at the prior revision.
-- [ ] With email disabled run the four tests in `test_s07b_evidence_links.py` and both regression suites. Expect 868 tests if discovery is unchanged. Record the actual totals and SHA.
-- [ ] After success, run the guarded development upgrade and check revision and previous table counts. Retain private backups. Downgrade refuses to discard populated links.
+- [x] Implement owner-only list, link and unlink for degrees, publications, research projects and teaching records.
+- [x] Run `python s07b_evidence_migration.py --upgrade-test`. Both restore and migration rehearsals passed. The test upgrade matched all 33 table counts.
+- [x] Pass all four tests in `test_s07b_evidence_links.py` and the full 868-test regression.
+- [ ] Run `python s07b_evidence_migration.py --upgrade-development` and check revision and previous table counts. Retain private backups. Downgrade refuses to discard populated links.
 - [ ] Define who may verify evidence and in which application context. Keep a candidate's link separate from a verification decision.
 - [ ] Store verification state, verifier, timestamp and rejection reason. Preserve history on edits or unlinking.
 - [ ] Test assigned and unassigned reviewers, cancellation, ownership, direct requests and unchanged data after denial.
