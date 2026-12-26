@@ -4,7 +4,7 @@
 
 ## Verified checkpoint
 
-On `82ab1f80e45e7c4cb2f770c3b9ddbb8e37300f10` the clean isolated run of `python run_s07_regression.py` passed 722 unit and 146 integration tests (868 total) with zero failures, errors or skips. The four focused evidence-link tests are included. PostgreSQL database `academic_platform_test` matched revision `b71e309ad264` with SMTP disabled. Development remained at `a6c53720bfe1`.
+On `82ab1f80e45e7c4cb2f770c3b9ddbb8e37300f10` the clean isolated run of `python run_s07_regression.py` passed 722 unit and 146 integration tests (868 total) with zero failures, errors or skips. The four focused evidence-link tests are included. PostgreSQL database `academic_platform_test` matched revision `b71e309ad264` with SMTP disabled. Development subsequently reached `b71e309ad264` at commit `4322198`. Both document records were preserved and all 33 table counts matched.
 
 ## Completed work
 
@@ -22,8 +22,11 @@ On `82ab1f80e45e7c4cb2f770c3b9ddbb8e37300f10` the clean isolated run of `python 
 - [x] Implement owner-only list, link and unlink for degrees, publications, research projects and teaching records.
 - [x] Run `python s07b_evidence_migration.py --upgrade-test`. Both restore and migration rehearsals passed. The test upgrade matched all 33 table counts.
 - [x] Pass all four tests in `test_s07b_evidence_links.py` and the full 868-test regression.
-- [ ] Run `python s07b_evidence_migration.py --upgrade-development` and check revision and previous table counts. Retain private backups. Downgrade refuses to discard populated links.
+- [x] Run `python s07b_evidence_migration.py --upgrade-development` and check revision and previous table counts. Retain private backups. Downgrade refuses to discard populated links.
+- [x] Validate decision input and reject client-supplied identity and audit metadata. Add a role-configurable assignment check without enabling writes.
+- [ ] Verify the four decision tests and four PostgreSQL access tests in the full isolated regression.
 - [ ] Define who may verify evidence and in which application context. Keep a candidate's link separate from a verification decision.
+- [ ] Freeze the evidence version at submission before enabling writes. Coordinate with S07B.7 so a profile edit cannot silently change the record under review.
 - [ ] Store verification state, verifier, timestamp and rejection reason. Preserve history on edits or unlinking.
 - [ ] Test assigned and unassigned reviewers, cancellation, ownership, direct requests and unchanged data after denial.
 - [ ] Pass evidence IDs and verification state into matching. Missing proof should prompt review. Never infer verification from an upload.
