@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from app.ai.services.matching_citations import MatchingCitations, validate_citations
 from app.ai.models import AIArtifact, AIRun
 from app.ai.schemas.matching import (
     AcademicMatchingDraft,
@@ -26,6 +27,7 @@ class SavedMatchingReport:
     status: str
     requirements: PositionRequirements
     matching_draft: AcademicMatchingDraft
+    citations: MatchingCitations | None = None
 
 
 def get_saved_matching_report(
@@ -91,10 +93,18 @@ def get_saved_matching_report(
             "Saved matching identities are inconsistent"
         )
 
+    citations = None
+    if "cited_evidence" in payload:
+        try:
+            citations = validate_citations(payload["cited_evidence"], draft, owner_user_id)
+        except (ValueError, TypeError) as exc:
+            raise MatchingArtifactInvalid("Invalid historical citations") from exc
+
     return SavedMatchingReport(
         artifact_id=artifact.id,
         run_id=run.id,
         status=artifact.status,
         requirements=requirements,
         matching_draft=draft,
+        citations=citations,
     )
