@@ -9,7 +9,9 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
 )
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import relationship, deferred
+from sqlalchemy import LargeBinary, text
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 
 from app.core.database import Base
 
@@ -109,3 +111,15 @@ class Application(Base):
         uselist=False,
         cascade="all, delete-orphan",
     )
+
+
+class SubmissionSnapshot(Base):
+    """Files follow evidence['documents'] order. Never load them in list queries."""
+
+    __tablename__ = "submission_snapshots"
+    application_id = Column(Integer, ForeignKey("applications.id", ondelete="RESTRICT"),
+                            primary_key=True, autoincrement=False)
+    captured_at = Column(DateTime(timezone=True), nullable=False,
+                         server_default=text("statement_timestamp()"))
+    evidence = Column(JSONB, nullable=False)
+    file_contents = deferred(Column(ARRAY(LargeBinary()), nullable=False))
