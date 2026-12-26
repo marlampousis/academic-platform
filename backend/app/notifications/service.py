@@ -135,8 +135,11 @@ def notify_application_submitted(
     db: Session,
     user_id: int,
     application_id: int,
+    *,
+    commit: bool = True,
 ) -> Notification:
     return create_notification(
+        commit=commit,
         db=db,
         user_id=user_id,
         notification_type=NotificationType.APPLICATION_SUBMITTED,
