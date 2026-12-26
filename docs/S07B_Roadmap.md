@@ -4,7 +4,7 @@
 
 ## Verified checkpoint
 
-On `b826d2af86c7383a570dfff82327dc58c2678839`, `python run_s07_regression.py` passed 728 unit and 165 integration tests (893 total, including the corrected candidate workflow) with zero failures, errors or skips. SMTP was disabled. The test database `academic_platform_test` matched head `c92df64a710e`. Development reached `c92df64a710e` at `b9048b4`. Both document records were preserved and all 34 table counts matched.
+On `137e98a6b14c40b428470e1ced7db9dc5de49563`, `python run_s07_regression.py` passed 728 unit and 168 integration tests (896 total, including all three submission races) with zero failures, errors or skips. SMTP was disabled. The test database `academic_platform_test` matched head `c92df64a710e`. Development reached `c92df64a710e` at `b9048b4`. Both document records were preserved and all 34 table counts matched.
 
 ## Completed work
 
@@ -26,13 +26,15 @@ On `b826d2af86c7383a570dfff82327dc58c2678839`, `python run_s07_regression.py` pa
 - [x] Validate decision input and reject client-supplied identity and audit metadata. Add a role-configurable assignment check without enabling writes.
 - [x] Verify the four decision tests and four PostgreSQL access tests in the full isolated regression.
 - [ ] Define who may verify evidence and in which application context. Keep a candidate's link separate from a verification decision.
-- [ ] Freeze the evidence version at submission before enabling writes. Coordinate with S07B.7 so a profile edit cannot silently change the record under review.
+- [x] Freeze the evidence version at submission. Later profile changes do not rewrite the snapshot.
+- [x] Implement internal lookup of a submitted credential and its exact attached file under a server-supplied role policy. No verification endpoint or decision writes are enabled.
+- [ ] Run the four selection tests and four PostgreSQL verification target tests. Run full regression with SMTP disabled. Expect 904 tests if discovery is unchanged.
 - [ ] Store verification state, verifier, timestamp and rejection reason. Preserve history on edits or unlinking.
 - [ ] Test assigned and unassigned reviewers, cancellation, ownership, direct requests and unchanged data after denial.
 - [ ] Pass evidence IDs and verification state into matching. Missing proof should prompt review. Never infer verification from an upload.
 - [ ] Rehearse any further schema changes and rerun regression.
 
-## Remaining sprint work
+## S07B.7 Immutable application snapshots
 
 - [x] S07B.7 Implement read-only draft metadata collection. Include only attached documents and scope credential links to them.
 - [x] Pass the five PostgreSQL draft evidence tests and full regression (881 total).
@@ -42,8 +44,13 @@ On `b826d2af86c7383a570dfff82327dc58c2678839`, `python run_s07_regression.py` pa
 - [x] Run `python s07b_snapshot_migration.py --upgrade-development` and confirm development matches head `c92df64a710e`. Retain the private backup.
 - [x] Implement one transaction for snapshot, status and in-app notification. Lock the application before validation, attachment edits and draft deletion. Limit uploads to 20 MiB each and submitted evidence to 50 MiB total.
 - [x] Validate file-size boundaries, HTTP submission, rollback, duplicate submission and competing lock requests. The corrected candidate workflow and all 893 tests passed.
-- [ ] Run the three tests in `test_s07b_submission_races.py` through commit on PostgreSQL. Verify two submissions and both orderings of attachment removal and submission. Run both suites with SMTP disabled (896 tests expected if discovery is unchanged).
-- [ ] S07B.7 Freeze submitted credentials and document versions. Prove edits and unlinking cannot change a submitted case or earlier evaluation.
+- [x] Verify duplicate submission and both orderings of attachment removal and submission through commit. All three PostgreSQL races passed.
+- [x] Pass 896 tests with zero failures, errors or skips.
+- [ ] Bind stored reviewer decisions to the submitted credential and file version.
+- [ ] Use frozen evidence for AI matching and prove later edits cannot change earlier evaluations. Flag missing historical snapshots for review.
+
+## Remaining sprint work
+
 - [ ] S07B.8 Version approved requirements with source excerpts, priorities, approver and time. Apply one version consistently across candidates.
 - [ ] S07B.9 Link AI runs to evidence and requirement versions, provider, model, prompt version, raw findings and corrections.
 - [ ] S07B.10 Verify migration history, backups and regression evidence. Review the diff before merging into feature/langchain-ai-layer.
