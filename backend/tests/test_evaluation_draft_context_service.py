@@ -41,6 +41,7 @@ class TestEvaluationDraftContextService(unittest.TestCase):
 
     def setUp(self):
         self.db = Mock()
+        self.enterContext(patch(MODULE + ".load_assessment_evidence", return_value={"summaries": []}))
 
         self.authorization = patch(
             MODULE + ".authorize_committee_matching_access",
