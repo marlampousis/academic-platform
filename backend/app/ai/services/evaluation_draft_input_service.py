@@ -84,7 +84,9 @@ def build_evaluation_draft_input(
         in sorted(validation.active_criteria.items())
     ]
 
+    verification = getattr(validation, "verification", None)
     return {
+        **({"document_verification": verification["summaries"]} if verification else {}),
         "application_id": validation.application_id,
         "committee_id": validation.committee_id,
         "committee_assignment_id": (
