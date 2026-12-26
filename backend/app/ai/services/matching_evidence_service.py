@@ -33,19 +33,7 @@ def get_matching_evidence_details(
     artifact_id: int,
     owner_user_id: int,
 ) -> dict:
-    """
-    Retrieve the current academic records cited by a saved
-    AI matching report.
-
-    Security:
-    - Verify ownership of the saved matching artifact.
-    - Verify ownership of the candidate academic profile.
-    - Return only records cited in the matching report.
-
-    Important:
-    The saved AI matching report is historical.
-    The evidence details reflect the current database state.
-    """
+    """Resolve archived citations, explicitly labeling live lookups for older reports."""
 
     # Step 1: Validate identifiers.
     if artifact_id <= 0 or owner_user_id <= 0:
@@ -63,22 +51,18 @@ def get_matching_evidence_details(
 
     draft = report.matching_draft
 
-    # Step 3: Retrieve the candidate's academic records.
-    # Profile ownership is checked by the existing service.
-    try:
-        context = get_candidate_academic_context(
-            db,
-            profile_id=draft.profile_id,
-            expected_user_id=owner_user_id,
-        )
-
-    except (
-        CandidateProfileAccessDenied,
-        CandidateProfileNotFound,
-    ) as exc:
-        raise MatchingArtifactInvalid(
-            "Matching profile is unavailable or inaccessible"
-        ) from exc
+    citations = getattr(report, "citations", None)
+    if citations is not None:
+        context = citations.candidate
+        source = citations.source
+    else:
+        source = "CURRENT_DATABASE_RECORDS"
+        try:
+            context = get_candidate_academic_context(
+                db, profile_id=draft.profile_id, expected_user_id=owner_user_id,
+            )
+        except (CandidateProfileAccessDenied, CandidateProfileNotFound) as exc:
+            raise MatchingArtifactInvalid("Matching profile is unavailable or inaccessible") from exc
 
     # Step 4: Verify candidate identity consistency.
     if (
@@ -89,7 +73,7 @@ def get_matching_evidence_details(
             "Candidate context identity mismatch"
         )
 
-    # Step 5: Index the candidate's current academic records.
+    # Step 5: Index the candidate's cited academic records.
     # Keys are (collection_name, record_id).
     evidence_index = {}
 
@@ -164,6 +148,6 @@ def get_matching_evidence_details(
         "artifact_id": report.artifact_id,
         "application_id": draft.application_id,
         "profile_id": draft.profile_id,
-        "evidence_source": "CURRENT_DATABASE_RECORDS",
+        "evidence_source": source,
         "matches": resolved_matches,
     }
