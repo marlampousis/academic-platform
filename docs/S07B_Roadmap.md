@@ -4,7 +4,7 @@
 
 ## Verified checkpoint
 
-On `e98d9e2b3d32676045c65de2dcc5bd596762f83b`, `python run_s07_regression.py` passed 732 unit and 179 integration tests (911 total, including the seven review API tests) with zero failures, errors or skips. SMTP was disabled. The test database `academic_platform_test` matched head `d3e870ba426f`. Development remained at `c92df64a710e`. Both migration rehearsals passed. The restored development copy preserved two document records and matched all 35 table counts after upgrade.
+On `e98d9e2b3d32676045c65de2dcc5bd596762f83b`, `python run_s07_regression.py` passed 732 unit and 179 integration tests (911 total, including the seven review API tests) with zero failures, errors or skips. SMTP was disabled. The test database `academic_platform_test` matched head `d3e870ba426f`. Development also reached `d3e870ba426f` at `19509fc`. The upgrade preserved two document records and matched all 35 table counts.
 
 ## Completed work
 
@@ -33,8 +33,10 @@ On `e98d9e2b3d32676045c65de2dcc5bd596762f83b`, `python run_s07_regression.py` pa
 - [x] Add endpoints for a reviewer's own history, the submitted file and a new decision. Use expected_version=0 initially and the latest returned version for corrections.
 - [x] Rehearse both migrations and upgrade the test database with `python s07b_review_migration.py --upgrade-test`.
 - [x] Pass all seven review API tests and the 911-test regression. Verify independent findings, assigned and unassigned access, cancellation, stale versions, immutable history and submitted files.
-- [ ] Run `python s07b_review_migration.py --upgrade-development` from backend. Confirm the document count, table counts and Alembic revision `d3e870ba426f`. Keep the backup.
-- [ ] Build matching inputs from each reviewer's latest applicable finding. Show pending and conflicting evidence separately without assigning a committee verdict.
+- [x] Run `python s07b_review_migration.py --upgrade-development` from backend. Confirm the document count, table counts and Alembic revision `d3e870ba426f`. Keep the backup.
+- [x] Implement internal per-link summaries from the latest finding per active eligible reviewer. Disagreement takes precedence over incomplete review. Keep committee findings separate from candidate-facing prompts.
+- [ ] Run six matching input tests and four PostgreSQL tests, then the isolated regression (921 expected if discovery is unchanged).
+- [ ] Connect summaries to the authorized committee assessment path. Preserve the review versions used for each assessment.
 - [ ] Pass evidence IDs and verification state into matching. Missing proof should prompt review. Never infer verification from an upload.
 - [ ] Rehearse any further schema changes and rerun regression.
 
@@ -51,7 +53,8 @@ On `e98d9e2b3d32676045c65de2dcc5bd596762f83b`, `python run_s07_regression.py` pa
 - [x] Verify duplicate submission and both orderings of attachment removal and submission through commit. All three PostgreSQL races passed.
 - [x] Pass 896 tests with zero failures, errors or skips.
 - [x] Validate binding to the submitted credential and file version in PostgreSQL.
-- [ ] Use frozen evidence for AI matching and prove later edits cannot change earlier evaluations. Flag missing historical snapshots for review.
+- [x] Implement frozen academic inputs for new matching requests after submission. Keep live draft previews and return 409 if submitted evidence is unavailable.
+- [ ] Verify PostgreSQL behavior. Bind historical report evidence drill-down to the version used when the report was created, including reports generated before submission.
 
 ## Remaining sprint work
 
