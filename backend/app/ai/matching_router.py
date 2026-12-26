@@ -192,6 +192,7 @@ def generate_matching_draft(
             requirements=requirements,
             draft=draft,
             latency_ms=latency_ms,
+            context=context,
         )
 
         # Preserve the current Streamlit response contract.
@@ -349,7 +350,7 @@ def read_matching_evidence_details(
     current_user: User = Depends(candidate_access),
 ):
     """
-    Return current official academic evidence cited by
+    Return historical citations or explicitly labeled current records for
     a saved matching artifact.
 
     Requires authenticated candidate ownership.
