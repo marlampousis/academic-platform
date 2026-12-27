@@ -96,6 +96,14 @@ class TestEvaluationDraftReviewContext(unittest.TestCase):
             reviewer_role="REVIEWER",
         )
 
+    def test_preview_cannot_supply_committee_evidence(self):
+        preview = make_report()
+        preview.citations = SimpleNamespace(source="DRAFT_AT_MATCH")
+        self.mocks["get_saved_matching_report"].return_value = preview
+        with self.assertRaises(EvaluationDraftReviewContextError):
+            self.build()
+        self.mocks["list_committee_review_history"].assert_not_called()
+
     def test_builds_matching_context(self):
         result = self.build()
 
