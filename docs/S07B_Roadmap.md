@@ -4,7 +4,7 @@
 
 ## Verified checkpoint
 
-On `e1a74918588a673dd863fa43ff7069e90d9c123d`, `python run_s07_regression.py` passed 767 unit and 226 integration tests (993 total) with zero failures, errors or skips. SMTP was disabled. `academic_platform_test` matched head `f51ad20ce684`. Development reached `f51ad20ce684` at `bc26eae` with 11 positions preserved and all 37 table counts matched.
+On `5dd484068036ccc5b2d5f4a0486777a29171a265`, `python run_s07_regression.py` passed 771 unit and 229 integration tests (1,000 total) with zero failures, errors or skips. SMTP was disabled. `academic_platform_test` matched head `f51ad20ce684`. Development reached `f51ad20ce684` at `bc26eae` with 11 positions preserved and all 37 table counts matched.
 
 ## Completed work
 
@@ -90,7 +90,7 @@ For a position, POST `/positions/{position_id}/requirements/extract` to obtain a
 
 - [x] Pass 20 matching router tests, 31 requirement tests and the 982-test regression. Both candidate and approval race scenarios passed.
 
-### S07B.9 AI traceability
+### S07B.9 AI traceability (complete)
 
 - [x] Record the run ID, configured provider and model, matching prompt version, approval reference and evidence source inside new candidate matching artifacts. Submitted matches reference the immutable application snapshot and capture time. Draft previews retain cited evidence only.
 - [x] Validate new traces against the run and original approval on retrieval. Check submitted snapshot time and locked version. Preserve legacy reports without inventing metadata.
@@ -98,12 +98,15 @@ For a position, POST `/positions/{position_id}/requirements/extract` to obtain a
 - [x] Add an internal assessment trace to new API-generated committee drafts. Record run, provider, model, prompt version, matching artifact and run, known approval ID and original feedback event IDs. Exclude known draft previews. Label sources without citations LEGACY_UNKNOWN.
 - [x] Verify committee provenance after a corrected finding, including the original draft and verification versions. All 993 tests passed.
 - [x] Harden edit replay against invalid JSON identity types. All 12 replay tests passed locally.
-- [ ] Run the eight committee input integration tests and both regression suites (1,000 expected). Check stale edits, private history access and two corrections after changes to the live degree, advertisement and verification finding.
-- [ ] Verify the separate human edit history and reconstructed assessment against the original draft. Keep private assessment data outside candidate responses.
-- [ ] Check historical review after changes to the candidate profile, advert and reviewer decisions. Maintain the prompt version registry when prompts change.
+- [x] Pass 12 reconstruction tests, eight committee input integration tests and 1,000 regression tests. Verify two edits, stale edit rejection, private history restrictions and unchanged original content after changes to the degree, advert and reviewer finding.
 
-### Final checks
+### S07B.10 Final checks
 
-- [ ] S07B.10 Verify migration history, backups and regression evidence. Review the diff before merging into feature/langchain-ai-layer.
+- [x] Compare feature/langchain-ai-layer at f4f9129 to 5dd4840. The sprint was 227 commits ahead and zero behind with 143 changed files. All 141 changed Python files compiled and the static scan found no duplicate definitions in the same scope.
+- [x] Remove a repeated evidence validation block. Both supported and partially supported findings still require references.
+- [x] Exercise the final checker against synthetic PostgreSQL databases with the eight S07B migrations. Rehearse both archives and verify detection of a disabled trigger.
+- [ ] From backend with local writes paused, run `python s07b_final_check.py --backup`. Verify both real database revisions, tables, S07B triggers and constraints, index validity and restored table counts. Retain the private archives and separately preserve external uploads. Database dumps do not include external files.
+- [ ] Run `python run_s07_regression.py` with SMTP disabled. Record final SHA and totals.
+- [ ] Confirm clean working tree, check branch ancestry again and fast-forward feature/langchain-ai-layer to the tested revision. Verify remote SHA. Leave main unchanged.
 
 All active committee members including the secretary score. All three roles can also verify evidence independently. Leave equal-score policy pending supervisor guidance. Keep the current frontend during S07B.
