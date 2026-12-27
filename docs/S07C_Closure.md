@@ -1,6 +1,18 @@
 # S07C | Workflow integrity
 
-Branch from `s08/workflow-validation` at `fd67454`. Keep S08 data loading paused. S07B passed 1,000 tests at `e08455a`. Record fresh totals for this branch before merging.
+Branch from `s08/workflow-validation` at `fd67454`. Keep S08 data loading paused. S07B passed 1,000 tests at `e08455a`. The following checkpoint is based on the local Windows run on 27 December 2026.
+
+## Test checkpoint
+
+Tested commit `ef5a805ec85daf5be56362409c22e734410ef5e8` on a clean checkout. Both restore rehearsals passed upgrade, downgrade and re-upgrade with 37 matching table counts. The development copy retained all five evaluation results. Only `academic_platform_test` was upgraded to `a27e164b850c`. Development still requires verification after its own upgrade.
+
+All 19 focused tests passed. These cases are included in the following regression totals. SMTP was disabled.
+
+| Suite | Run | Failures | Errors | Skips |
+| --- | ---: | ---: | ---: | ---: |
+| Unit | 771 | 0 | 0 | 0 |
+| PostgreSQL integration | 234 | 0 | 0 | 0 |
+| Total | 1,005 | 0 | 0 | 0 |
 
 ## Policy and client contract
 
@@ -18,10 +30,10 @@ Ranking completion notices are issued once per administrator and assignment, inc
 
 Pause local writers. Keep both database archives and uploads private. Set `$env:EMAIL_ENABLED = "false"`.
 
-- [ ] Verify clean branch and one Alembic head a27e164b850c.
-- [ ] Run `python s07c_migration.py --upgrade-test` once from f51ad20ce684. It backs up both databases and rehearses upgrade, downgrade and re-upgrade in temporary copies before upgrading academic_platform_test only. Development stays at f51ad20ce684.
-- [ ] Run `python -m unittest discover -s tests/integration -p "test_s07_*.py" -v` and check for denied writes, decision attribution, concurrent retries and rollback.
-- [ ] Run `python run_s07_regression.py`. Preserve the output, SHA, database name, revision, totals and skips.
+- [x] Verify clean branch and one Alembic head a27e164b850c.
+- [x] Run `python s07c_migration.py --upgrade-test` once from f51ad20ce684. It backs up both databases and rehearses upgrade, downgrade and re-upgrade in temporary copies before upgrading academic_platform_test only. Development stays at f51ad20ce684.
+- [x] Run `python -m unittest discover -s tests/integration -p "test_s07_*.py" -v` and check for denied writes, decision attribution, concurrent retries and rollback.
+- [x] Run `python run_s07_regression.py`. Preserve the output, SHA, database name, revision, totals and skips.
 - [ ] Only after a passing regression, run `python s07c_migration.py --upgrade-development`, then `python s07b_final_check.py`. Keep development app stopped until code and database revisions match.
 - [ ] Verify any client entering decisions supplies the required reference.
 - [ ] Obtain supervisor approval for equal-score ranking and resolution at the vacancy cutoff. Current ranking still gives equal scores distinct positions. Do not select a winner by identifier.
