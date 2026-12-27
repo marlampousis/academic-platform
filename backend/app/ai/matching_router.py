@@ -15,10 +15,8 @@ from app.ai.services.application_matching_context_service import (
     MatchingApplicationNotFound,
     get_application_matching_context,
 )
-from app.ai.services.position_requirements_service import (
-    create_gemini_requirements_service,
-    extract_requirements_for_position,
-)
+from app.ai.services.approved_requirements import ApprovalUnavailable, select_matching_requirements
+from app.ai.services.position_context_service import PositionContextError, PositionNotFound
 from app.applications.models import Application
 from app.auth.permissions import require_roles
 from app.core.config import settings
@@ -125,6 +123,7 @@ def generate_matching_draft(
             detail="Matching service is not configured",
         )
 
+    owner_id, position_id = current_user.id, application.position_id
     # 2. Create the audit run before invoking Gemini.
     try:
         run_id = start_matching_run(
@@ -145,31 +144,28 @@ def generate_matching_draft(
     started = perf_counter()
 
     try:
-        # 3. Load the candidate and position.
+        # Select and validate inputs under the position and application locks.
         try:
-            context = get_application_matching_context(db, application_id=application_id)
+            approval = select_matching_requirements(
+                db, application_id=application_id, position_id=position_id, owner_id=owner_id,
+            )
+            context = get_application_matching_context(
+                db, application_id=application_id, approved_position=approval.position,
+            )
+        except (ApprovalUnavailable, PositionContextError, PositionNotFound) as exc:
+            raise HTTPException(
+                status_code=409, detail="A current approved set of position requirements is required.",
+            ) from exc
         except SubmittedEvidenceUnavailable as exc:
             raise HTTPException(
                 status_code=409,
                 detail="Submitted evidence is unavailable or inconsistent. Manual review required.",
             ) from exc
 
-        # 4. Extract the advertised position requirements.
-        requirements_service = (
-            create_gemini_requirements_service()
-        )
-
-        requirements = extract_requirements_for_position(
-            db,
-            position_id=context.position.position_id,
-            extraction_service=requirements_service,
-        )
-
-        if not requirements.requirements:
-            raise HTTPException(
-                status_code=422,
-                detail="No position requirements available",
-            )
+        requirements = approval.requirements
+        # Freeze on a valid submitted request, even if Gemini later fails.
+        # Release row locks before the remote call. Draft previews stage no lock.
+        db.commit()
 
         # 5. Generate the evidence-validated matching draft.
         matching_service = create_matching_service()
@@ -187,8 +183,9 @@ def generate_matching_draft(
         complete_matching_run(
             db,
             run_id=run_id,
-            user_id=current_user.id,
+            user_id=owner_id,
             application_id=application_id,
+            approval=approval,
             requirements=requirements,
             draft=draft,
             latency_ms=latency_ms,
@@ -226,6 +223,8 @@ def generate_matching_draft(
             ),
         )
 
+        # Discard any staged lock before the failure audit commits.
+        db.rollback()
         # Record failure; never leave an audit run RUNNING.
         try:
             fail_matching_run(
