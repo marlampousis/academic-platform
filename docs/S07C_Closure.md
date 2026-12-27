@@ -2,7 +2,19 @@
 
 Branch from `s08/workflow-validation` at `fd67454`. Keep S08 data loading paused. S07B passed 1,000 tests at `e08455a`. The following checkpoint is based on the local Windows run on 27 December 2026.
 
-## Test checkpoint
+## Streamlit regression checkpoint
+
+On 27 December 2026, the clean checkout of `48583cdbfd4fe7b656f79ea7057f25ff3684abfa` passed `python -m unittest discover -s tests -p "test_s07c_committee_decision.py" -v` (5/5). The full `python run_s07_regression.py` run included those tests. SMTP was disabled and `academic_platform_test` matched the single head `a27e164b850c`.
+
+| Suite | Run | Failures | Errors | Skips |
+| --- | ---: | ---: | ---: | ---: |
+| Unit | 776 | 0 | 0 | 0 |
+| PostgreSQL integration | 234 | 0 | 0 | 0 |
+| Total | 1,010 | 0 | 0 | 0 |
+
+The live synthetic decision demonstration and supervisor-approved handling of ties remain open.
+
+## Earlier backend checkpoint
 
 Tested commit `ef5a805ec85daf5be56362409c22e734410ef5e8` on a clean checkout. Both restore rehearsals passed upgrade, downgrade and re-upgrade with 37 matching table counts. The development copy retained all five evaluation results. The initial run upgraded only `academic_platform_test`. The follow-up development upgrade at `e09de4a` preserved all five results. Both databases and restored archives passed at `a27e164b850c` with 37 tables, 125 valid indexes, eight monitored triggers and passing constraint checks.
 
@@ -36,7 +48,7 @@ Pause local writers. Keep both database archives and uploads private. Set `$env:
 - [x] Run `python run_s07_regression.py`. Preserve the output, SHA, database name, revision, totals and skips.
 - [x] Run `python s07c_migration.py --upgrade-development` and `python s07b_final_check.py --backup`. Both restore rehearsals and the single Alembic head check passed.
 - [x] Update the Streamlit administrator form. Five isolated tests using mocked Streamlit and HTTP passed, including validation against the real Pydantic decision schema.
-- [ ] Run the complete regression on the updated client revision. The earlier 1,005 total predates the form change.
+- [x] Run the complete regression on the updated client revision. All 1,010 tests passed.
 - [ ] During the isolated demo, confirm blank-reference rejection and a successful synthetic committee entry through the live UI. Never record a development decision for a smoke test.
 - [ ] Obtain supervisor approval for equal-score ranking and resolution at the vacancy cutoff. Current ranking still gives equal scores distinct positions. Do not select a winner by identifier.
 - [ ] Merge only after verification. Recheck S08 test database identity before any kit load.
