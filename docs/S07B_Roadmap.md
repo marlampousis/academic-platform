@@ -80,7 +80,10 @@ On `6017c4d4c5f799ba2720464b55c58b183a32270f`, `python run_s07_regression.py` pa
 - [x] Verify all eight approval API tests and both regression suites (960 passed).
 - [x] Add an independent-session approval race test and an exact-version reader for the original advert and criteria. Eleven storage and concurrency tests passed with a minimal PostgreSQL fixture.
 - [x] Verify all 19 requirement integration tests and both suites (964 passed).
-- [ ] Decide when the version becomes fixed for a position and enforce that rule across matching and later approvals.
+- [x] Confirm that draft previews may change until the first submitted application match. A position represents one round. Locking applies to subsequent matches and previews.
+- [x] Add lock storage and a transactional selection helper. The migration cycle and 16 focused tests passed on a minimal PostgreSQL fixture. Existing reports do not create retroactive locks.
+- [ ] Rehearse both archives and upgrade only the test database with `python s07b_lock_migration.py --upgrade-test`. Verify 24 requirement tests and the regression (975 expected).
+- [ ] After a passing regression, back up and upgrade development. Connect the matching route and verify simultaneous approval and matching requests.
 
 For a position, POST `/positions/{position_id}/requirements/extract` to obtain a draft. Review and edit only `position_requirements`, then POST the complete review body to `/positions/{position_id}/requirements/approve`. A 409 requires a fresh review. GET `/positions/{position_id}/requirements/latest` reads the most recent approval. Extraction does not persist a draft. Matching still uses the previous workflow.
 
