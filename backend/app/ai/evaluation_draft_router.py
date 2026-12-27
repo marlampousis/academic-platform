@@ -216,6 +216,7 @@ def generate_evaluation_draft(
         # and the selected historical matching artifact.
         artifact_id = complete_evaluation_draft_run(
             db,
+            review_context=context,
             run_id=run_id,
             reviewer_id=current_reviewer.id,
             application_id=application_id,
