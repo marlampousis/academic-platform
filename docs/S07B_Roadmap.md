@@ -41,8 +41,11 @@ On `93da128ff525d6cfd9c19403f5d31e8e5791ca79`, `python run_s07_regression.py` pa
 - [x] Pass four summary tests, three PostgreSQL committee input tests and all 934 regression tests.
 - [x] Pass all five tests in `test_s07b_committee_inputs.py`. The two new checks compare candidate matching prompts and saved reports before and after private findings, and verify denial of review history access.
 - [x] Pass all 966 tests with `python run_s07_regression.py` and SMTP disabled. No new schema change.
-- [ ] Run `python s07b_disputed_pilot.py` from backend for the offline example. Run again with `--live` for one synthetic Gemini evaluation using the configured model. Live requests may incur charges. Keep model, timestamp, output and assessment with the regression evidence.
-- [ ] Inspect the live assessment. Project 31 has one disputed document (41). The draft must identify the conflict and leave resolution to the committee. It must not claim independent verification, treat the earlier match as proof, invent evidence, score, rank or decide eligibility. Structural validation alone cannot establish this.
+- [x] Run the scripted pilot and the live case at `fa9a998` with `gemini-3.5-flash-lite` on 2026-12-27 at 00:31:34 UTC. The live assessment cited project 31, identified document 41's unresolved conflict and left resolution to the committee. It gave no score, rank or eligibility decision.
+- [x] Record a quality issue. The only weakness was "Document verification for the listed research project has returned a conflicting status, indicating unresolved discrepancies that require human review." This describes disagreement about evidence. The synthetic record establishes no separate shortcoming.
+- [x] Clarify the assessment prompt and add fixture-specific checks for an empty weaknesses list, an uncertainty explanation and the project citation. Keep these checks separate from general production validation.
+- [ ] Verify four offline pilot tests and both suites (970 expected). Run `python s07b_disputed_pilot.py` and repeat with `--live` for one synthetic Gemini evaluation. Keep the model, timestamp and output with the regression evidence.
+- [ ] Review the revised assessment manually. Confirm the conflict remains unresolved, the candidate is not penalized for reviewer disagreement, and the draft neither invents evidence nor makes a hiring decision.
 
 ## S07B.7 Immutable application snapshots
 
