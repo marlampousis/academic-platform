@@ -4,7 +4,7 @@
 
 ## Verified checkpoint
 
-On `e2c7e9d5b07bc27a7500575322233f06630498ec`, `python run_s07_regression.py` passed 761 unit and 226 integration tests (987 total) with zero failures, errors or skips. SMTP was disabled. `academic_platform_test` matched head `f51ad20ce684`. Development reached `f51ad20ce684` at `bc26eae` with 11 positions preserved and all 37 table counts matched.
+On `e1a74918588a673dd863fa43ff7069e90d9c123d`, `python run_s07_regression.py` passed 767 unit and 226 integration tests (993 total) with zero failures, errors or skips. SMTP was disabled. `academic_platform_test` matched head `f51ad20ce684`. Development reached `f51ad20ce684` at `bc26eae` with 11 positions preserved and all 37 table counts matched.
 
 ## Completed work
 
@@ -96,7 +96,9 @@ For a position, POST `/positions/{position_id}/requirements/extract` to obtain a
 - [x] Validate new traces against the run and original approval on retrieval. Check submitted snapshot time and locked version. Preserve legacy reports without inventing metadata.
 - [x] Verify all 10 matching integration tests and both suites (987 passed).
 - [x] Add an internal assessment trace to new API-generated committee drafts. Record run, provider, model, prompt version, matching artifact and run, known approval ID and original feedback event IDs. Exclude known draft previews. Label sources without citations LEGACY_UNKNOWN.
-- [ ] Verify the committee trace after a corrected finding, including the unchanged original draft and verification versions. Run the full regression (993 expected).
+- [x] Verify committee provenance after a corrected finding, including the original draft and verification versions. All 993 tests passed.
+- [x] Harden edit replay against invalid JSON identity types. All 12 replay tests passed locally.
+- [ ] Run the eight committee input integration tests and both regression suites (1,000 expected). Check stale edits, private history access and two corrections after changes to the live degree, advertisement and verification finding.
 - [ ] Verify the separate human edit history and reconstructed assessment against the original draft. Keep private assessment data outside candidate responses.
 - [ ] Check historical review after changes to the candidate profile, advert and reviewer decisions. Maintain the prompt version registry when prompts change.
 
