@@ -7,6 +7,7 @@ from academic_matching import candidate_academic_matching_page
 
 from committee_review import committee_ai_review_page
 from evaluation_review import committee_evaluation_review_page
+from committee_decision import render_committee_decision
 
 API_URL = "http://127.0.0.1:8000"
 
@@ -1271,66 +1272,15 @@ def admin_dashboard():
                     }
 
                     assignment_id = st.selectbox(
-                        "Application to Decide",
+                        "Application for the committee decision",
                         options=list(result_options),
                         format_func=lambda aid: result_options[aid],
-                        key="decision_assignment",
+                        key=f"decision_assignment_{committee_id}",
                     )
 
-                    with st.form("final_decision_form"):
-                        decision = st.selectbox(
-                            "Final Decision",
-                            [
-                                "SELECTED",
-                                "NOT_SELECTED",
-                                "RESERVE",
-                            ],
-                        )
-
-                        final_comment = st.text_area(
-                            "Decision Justification",
-                            max_chars=5000,
-                        )
-
-                        confirmed = st.checkbox(
-                            "I confirm this final decision."
-                        )
-
-                        submit_decision = st.form_submit_button(
-                            "Record Final Decision"
-                        )
-
-                    if submit_decision:
-                        if not confirmed:
-                            st.warning(
-                                "Please confirm the decision."
-                            )
-
-                        else:
-                            decision_url = (
-                                f"/evaluation-committees/"
-                                f"{committee_id}/applications/"
-                                f"{assignment_id}/result/decision"
-                            )
-
-                            result = api_request(
-                                "PUT",
-                                decision_url,
-                                json={
-                                    "decision": decision,
-                                    "final_comment": (
-                                        final_comment or None
-                                    ),
-                                },
-                            )
-
-                            if result.status_code == 200:
-                                st.success(
-                                    "Final decision recorded."
-                                )
-                                st.rerun()
-                            else:
-                                display_api_error(result)
+                    render_committee_decision(
+                        st, api_request, display_api_error, committee_id, assignment_id
+                    )
 
     # ---------------------------------------------
     # TAB 4: CREATE ACADEMIC POSITION

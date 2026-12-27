@@ -4,7 +4,7 @@ Branch from `s08/workflow-validation` at `fd67454`. Keep S08 data loading paused
 
 ## Test checkpoint
 
-Tested commit `ef5a805ec85daf5be56362409c22e734410ef5e8` on a clean checkout. Both restore rehearsals passed upgrade, downgrade and re-upgrade with 37 matching table counts. The development copy retained all five evaluation results. Only `academic_platform_test` was upgraded to `a27e164b850c`. Development still requires verification after its own upgrade.
+Tested commit `ef5a805ec85daf5be56362409c22e734410ef5e8` on a clean checkout. Both restore rehearsals passed upgrade, downgrade and re-upgrade with 37 matching table counts. The development copy retained all five evaluation results. The initial run upgraded only `academic_platform_test`. The follow-up development upgrade at `e09de4a` preserved all five results. Both databases and restored archives passed at `a27e164b850c` with 37 tables, 125 valid indexes, eight monitored triggers and passing constraint checks.
 
 All 19 focused tests passed. These cases are included in the following regression totals. SMTP was disabled.
 
@@ -34,7 +34,9 @@ Pause local writers. Keep both database archives and uploads private. Set `$env:
 - [x] Run `python s07c_migration.py --upgrade-test` once from f51ad20ce684. It backs up both databases and rehearses upgrade, downgrade and re-upgrade in temporary copies before upgrading academic_platform_test only. Development stays at f51ad20ce684.
 - [x] Run `python -m unittest discover -s tests/integration -p "test_s07_*.py" -v` and check for denied writes, decision attribution, concurrent retries and rollback.
 - [x] Run `python run_s07_regression.py`. Preserve the output, SHA, database name, revision, totals and skips.
-- [ ] Only after a passing regression, run `python s07c_migration.py --upgrade-development`, then `python s07b_final_check.py`. Keep development app stopped until code and database revisions match.
-- [ ] Verify any client entering decisions supplies the required reference.
+- [x] Run `python s07c_migration.py --upgrade-development` and `python s07b_final_check.py --backup`. Both restore rehearsals and the single Alembic head check passed.
+- [x] Update the Streamlit administrator form. Five isolated tests using mocked Streamlit and HTTP passed, including validation against the real Pydantic decision schema.
+- [ ] Run the complete regression on the updated client revision. The earlier 1,005 total predates the form change.
+- [ ] During the isolated demo, confirm blank-reference rejection and a successful synthetic committee entry through the live UI. Never record a development decision for a smoke test.
 - [ ] Obtain supervisor approval for equal-score ranking and resolution at the vacancy cutoff. Current ranking still gives equal scores distinct positions. Do not select a winner by identifier.
 - [ ] Merge only after verification. Recheck S08 test database identity before any kit load.
