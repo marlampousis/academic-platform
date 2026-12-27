@@ -181,6 +181,40 @@ class TestEvaluationDraftVersionService(unittest.TestCase):
         ):
             self.replay(version=5)
 
+    def test_rejects_boolean_schema_version(self):
+        event = make_event(make_draft())
+        event.after_json["schema_version"] = True
+        with self.assertRaises(EvaluationDraftHistoryError):
+            self.replay(events=[event])
+
+    def test_rejects_coerced_criterion_identity(self):
+        event = make_event(make_draft())
+        event.after_json["criterion"]["criterion_id"] = "21"
+        with self.assertRaises(EvaluationDraftHistoryError):
+            self.replay(events=[event])
+
+    def test_rejects_float_in_previous_identity(self):
+        event = make_event(make_draft())
+        event.before_json["criterion_id"] = 21.0
+        with self.assertRaises(EvaluationDraftHistoryError):
+            self.replay(events=[event])
+
+    def test_replay_two_corrections_preserves_original_and_intermediate(self):
+        draft = make_draft()
+        original = draft.model_dump(mode="json")
+        first = make_event(draft)
+        intermediate = self.replay(draft=draft, events=[first])
+        second = make_event(intermediate.draft, previous_version=2, new_version=3)
+        second.after_json["criterion"]["assessment"] = "Awaiting the interview record."
+        final = self.replay(draft=draft, events=[first, second], version=3)
+        self.assertEqual(final.total_edits, 2)
+        self.assertEqual(final.draft.criterion_drafts[0].assessment, "Awaiting the interview record.")
+        self.assertEqual(intermediate.draft.criterion_drafts[0].model_dump(mode="json"),
+                         first.after_json["criterion"])
+        self.assertEqual(draft.model_dump(mode="json"), original)
+        with self.assertRaises(EvaluationDraftHistoryError):
+            self.replay(draft=draft, events=[second, first], version=3)
+
     def test_ignores_unrelated_s05_feedback(self):
         draft = make_draft()
 
