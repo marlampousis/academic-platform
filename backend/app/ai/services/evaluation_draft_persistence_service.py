@@ -1,3 +1,4 @@
+from app.ai.services.evaluation_provenance import build_trace
 
 from sqlalchemy.orm import Session
 
@@ -69,6 +70,7 @@ def complete_evaluation_draft_run(
     validation_context: EvaluationDraftContext,
     source_matching_artifact_id: int,
     latency_ms: int,
+    review_context=None,
 ) -> int:
     """
     Atomically save the generated artifact
@@ -115,6 +117,15 @@ def complete_evaluation_draft_run(
                         source_matching_artifact_id
                     ),
                 )
+
+        if review_context is not None:
+            if (review_context.authorized.reviewer_id != reviewer_id
+                    or review_context.authorized.validation != validation_context):
+                raise ValueError("Assessment context mismatch")
+            payload["evaluation_provenance"] = build_trace(
+                run=run, report=review_context.matching_report, application_id=application_id,
+                source_id=source_matching_artifact_id, history=review_context.review_history,
+            ).model_dump(mode="json")
 
         artifact = AIArtifact(
             run_id=run_id,
