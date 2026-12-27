@@ -49,6 +49,7 @@ class TestAIMatchingRouter(unittest.TestCase):
         self.db.get.return_value = SimpleNamespace(
             id=application_id,
             user_id=owner_id,
+            position_id=18,
             status=status,
         )
 
@@ -131,6 +132,9 @@ class TestAIMatchingRouter(unittest.TestCase):
         config = patch("app.ai.matching_router.settings", fake)
         config.start()
         self.addCleanup(config.stop)
+        selection = patch("app.ai.matching_router.select_matching_requirements")
+        self.select = selection.start()
+        self.addCleanup(selection.stop)
 
     def test_authorized_candidate_reaches_matching(self):
         self.assert_authorized_matching_success(status="DRAFT")
@@ -175,6 +179,9 @@ class TestAIMatchingRouter(unittest.TestCase):
             "requires_human_review": True,
         })
 
+        self.select.return_value = SimpleNamespace(
+            approval_id=62, version=2, position=context.position, requirements=requirements,
+        )
         matching_service = Mock()
         matching_service.match.return_value = draft
 
@@ -183,16 +190,6 @@ class TestAIMatchingRouter(unittest.TestCase):
                 "app.ai.matching_router."
                 "get_application_matching_context",
                 return_value=context,
-            ),
-            patch(
-                "app.ai.matching_router."
-                "create_gemini_requirements_service",
-                return_value=Mock(),
-            ),
-            patch(
-                "app.ai.matching_router."
-                "extract_requirements_for_position",
-                return_value=requirements,
             ),
             patch(
                 "app.ai.matching_router."
@@ -223,7 +220,9 @@ class TestAIMatchingRouter(unittest.TestCase):
         self.assertEqual(payload["profile_id"], 2)
         self.assertTrue(payload["requires_human_review"])
 
-        matching_service.match.assert_called_once()
+        matching_service.match.assert_called_once_with(context=context, requirements=requirements)
+        self.select.assert_called_once_with(self.db, application_id=11, position_id=18, owner_id=5)
+        self.assertIs(complete_run.call_args.kwargs["approval"], self.select.return_value)
 
         start_run.assert_called_once()
         complete_run.assert_called_once()
