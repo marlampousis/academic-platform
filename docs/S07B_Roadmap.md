@@ -4,7 +4,7 @@
 
 ## Verified checkpoint
 
-On `5dd484068036ccc5b2d5f4a0486777a29171a265`, `python run_s07_regression.py` passed 771 unit and 229 integration tests (1,000 total) with zero failures, errors or skips. SMTP was disabled. `academic_platform_test` matched head `f51ad20ce684`. Development reached `f51ad20ce684` at `bc26eae` with 11 positions preserved and all 37 table counts matched.
+On `e08455a0e5d716dac13387c19df75d374d1907a6`, `python run_s07_regression.py` passed 771 unit and 229 integration tests (1,000 total) with zero failures, errors or skips. SMTP was disabled. Both local databases matched head `f51ad20ce684`.
 
 ## Completed work
 
@@ -66,7 +66,7 @@ On `5dd484068036ccc5b2d5f4a0486777a29171a265`, `python run_s07_regression.py` pa
 - [x] Implement per-report copies of cited academic records for new API-generated matching drafts and submitted matches. Older reports without copies retain the CURRENT_DATABASE_RECORDS source label.
 - [x] Pass four citation unit tests, two PostgreSQL citation history tests and all 927 regression tests. S07B.7 complete for new reports.
 
-## Remaining sprint work
+## Final sprint milestones
 
 ### S07B.8 Shared position requirements (complete)
 
@@ -100,13 +100,16 @@ For a position, POST `/positions/{position_id}/requirements/extract` to obtain a
 - [x] Harden edit replay against invalid JSON identity types. All 12 replay tests passed locally.
 - [x] Pass 12 reconstruction tests, eight committee input integration tests and 1,000 regression tests. Verify two edits, stale edit rejection, private history restrictions and unchanged original content after changes to the degree, advert and reviewer finding.
 
-### S07B.10 Final checks
+### S07B.10 Final checks (complete)
 
 - [x] Compare feature/langchain-ai-layer at f4f9129 to 5dd4840. The sprint was 227 commits ahead and zero behind with 143 changed files. All 141 changed Python files compiled and the static scan found no duplicate definitions in the same scope.
 - [x] Remove a repeated evidence validation block. Both supported and partially supported findings still require references.
 - [x] Exercise the final checker against synthetic PostgreSQL databases with the eight S07B migrations. Rehearse both archives and verify detection of a disabled trigger.
-- [ ] From backend with local writes paused, run `python s07b_final_check.py --backup`. Verify both real database revisions, tables, S07B triggers and constraints, index validity and restored table counts. Retain the private archives and separately preserve external uploads. Database dumps do not include external files.
-- [ ] Run `python run_s07_regression.py` with SMTP disabled. Record final SHA and totals.
-- [ ] Confirm clean working tree, check branch ancestry again and fast-forward feature/langchain-ai-layer to the tested revision. Verify remote SHA. Leave main unchanged.
+- [x] Run `python s07b_final_check.py --backup`. Both archives restored successfully. Each database passed checks for 37 tables, 125 valid indexes, eight monitored triggers and constraints.
+- [x] Verify the external uploads separately. Both document paths resolve and both backup copies match their respective originals by SHA-256. The two records have identical file content and distinct workflow statuses. Preserve both records. Git ignores the upload directory.
+- [x] Complete the final regression recorded above with SMTP disabled.
+- [x] Fast-forward `feature/langchain-ai-layer` from `f4f9129` to `e08455a` (230 commits). Local and remote matched with a clean working tree. The merge left main unchanged.
+
+Follow-up: configure a stable upload root independent of the server working directory. Until then start the backend from the backend directory and back up external uploads separately from PostgreSQL.
 
 All active committee members including the secretary score. All three roles can also verify evidence independently. Leave equal-score policy pending supervisor guidance. Keep the current frontend during S07B.
