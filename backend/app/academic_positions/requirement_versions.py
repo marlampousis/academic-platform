@@ -28,3 +28,19 @@ class PositionRequirementVersion(Base):
              AND payload #> '{position_requirements,requirements}' <> '[]'::jsonb) IS TRUE
         """, name="ck_requirement_version_payload"),
     )
+
+
+class PositionRequirementLock(Base):
+    """One position represents one recruitment round."""
+    __table__ = sa.Table(
+        "position_requirement_locks", Base.metadata,
+        sa.Column("position_id", sa.Integer, primary_key=True, autoincrement=False),
+        sa.Column("version", sa.Integer, nullable=False),
+        sa.Column("application_id", sa.Integer, sa.ForeignKey("applications.id", ondelete="RESTRICT"),
+                  nullable=False),
+        sa.Column("locked_at", sa.DateTime(timezone=True), nullable=False,
+                  server_default=sa.text("statement_timestamp()")),
+        sa.ForeignKeyConstraint(["position_id", "version"],
+                                ["position_requirement_versions.position_id",
+                                 "position_requirement_versions.version"], ondelete="RESTRICT"),
+    )
