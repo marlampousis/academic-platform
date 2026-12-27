@@ -30,8 +30,10 @@ The demo API uses http://127.0.0.1:8008/s08, an ephemeral signing key and a dedi
 
 - [x] Adapt the companion kit and compare the offline cohort with the source. Degree completion and publication status are synthetic declarations, not evidence findings.
 - [x] Verify 24 profiles, 18 degrees, 57 publications, 45 teaching rows, 12 projects and 29 login-handler checks on PostgreSQL. Accounts are thesis.c01 through thesis.c24, thesis.r01 through thesis.r04, and thesis.admin, all at example.org.
-- [ ] Launch an isolated test API and UI with separate files and signing key. Confirm four reviewer logins through the client.
-- [ ] Create positions from backend/s08_positions.json through the test admin. Use C01–08 for Machine Learning, C09–16 for Financial Economics, C17–24 for Digital Humanities. Assign R01 chair, R02 member, R03 secretary and keep R04 unassigned.
+- [x] Launch the isolated API and UI. HTTP role checks passed for all 29 accounts including the four reviewers. The synthetic administrator dashboard opened.
+- [x] Create the three positions through the synthetic administrator. Local IDs from the creation responses were Machine Learning 4785 (C01–08), Financial Economics 4786 (C09–16) and Digital Humanities 4787 (C17–24). IDs vary by database.
+- [ ] In S08 Documents, preview all three positions and confirm the proposed upload rules. Each POST commits independently. Refresh after an interruption and save only missing rules. Check all 18 on reload. CV, PhD Degree and Publication List are mandatory for this scenario. Teaching Certificate, Research Statement and Other Document are optional. A missing required attachment must block submission. Keep incomplete cases as drafts and run offline comparisons separately. Never manufacture proof to force a submission. Document presence alone does not establish a qualification.
+- [ ] Assign R01 chair, R02 member, R03 secretary and keep R04 unassigned.
 - [ ] Run candidate registration, credential editing, Greek and English CV confirmation, evidence upload, mandatory document checks, submission and snapshot preservation.
 - [ ] Run admin eligibility and assignment, reviewer verification, advisory drafts, corrections, conflict, scoring, report lock and export.
 - [ ] Record the synthetic committee decision with a minutes reference. Save redacted evidence for success, missing evidence and access denial.

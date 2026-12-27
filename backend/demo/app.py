@@ -937,12 +937,19 @@ def committee_management():
 def admin_dashboard():
     st.header("Super Admin Dashboard")
 
-    tab1, tab2, tab3, tab4 = st.tabs([
+    labels = [
         "Application Reviews",
         "Evaluation Committees",
         "Ranking & Results",
         "Create Academic Position",
-    ])
+    ]
+    if S08_MODE:
+        labels.append("S08 Documents")
+    tab1, tab2, tab3, tab4, *extra = st.tabs(labels)
+    if extra:
+        from s08_documents import render_documents
+        with extra[0]:
+            render_documents(st, api_request, requests.RequestException)
 
     # --------------------------------------------------
     # TAB 1: APPLICATION REVIEWS
