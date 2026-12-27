@@ -5,6 +5,7 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.ai.services.matching_citations import MatchingCitations, validate_citations
+from app.ai.services.matching_provenance import MatchingProvenance, matching_provenance
 from app.ai.models import AIArtifact, AIRun
 from app.ai.schemas.matching import (
     AcademicMatchingDraft,
@@ -28,6 +29,7 @@ class SavedMatchingReport:
     requirements: PositionRequirements
     matching_draft: AcademicMatchingDraft
     citations: MatchingCitations | None = None
+    provenance: MatchingProvenance | None = None
 
 
 def get_saved_matching_report(
@@ -100,6 +102,22 @@ def get_saved_matching_report(
         except (ValueError, TypeError) as exc:
             raise MatchingArtifactInvalid("Invalid historical citations") from exc
 
+    provenance = None
+    if "matching_provenance" in payload:
+        try:
+            if citations is None:
+                raise ValueError("Missing evidence source")
+            provenance = MatchingProvenance.model_validate(payload["matching_provenance"])
+            expected = matching_provenance(
+                db, run=run, draft=draft, requirements=requirements,
+                reference=payload["requirement_approval"], source=citations.source,
+                prompt_version=provenance.prompt_version,
+            )
+            if expected != provenance:
+                raise ValueError("Trace mismatch")
+        except (ValueError, KeyError, TypeError) as exc:
+            raise MatchingArtifactInvalid("Inconsistent matching provenance") from exc
+
     return SavedMatchingReport(
         artifact_id=artifact.id,
         run_id=run.id,
@@ -107,4 +125,5 @@ def get_saved_matching_report(
         requirements=requirements,
         matching_draft=draft,
         citations=citations,
+        provenance=provenance,
     )
