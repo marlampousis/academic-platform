@@ -156,6 +156,10 @@ def candidate_dashboard():
 
                 application_id = draft_options[selected_draft]
 
+                if S08_MODE:
+                    from s08_evidence import render
+                    render(st, api_request, application_id)
+
                 if st.button("Validate Application"):
                     validation = api_request(
                         "GET",
