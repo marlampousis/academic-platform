@@ -4,7 +4,7 @@
 
 ## Verified checkpoint
 
-On `78c79bebdbc969a160f0639bd17a8f4758304e99`, `python run_s07_regression.py` passed 757 unit and 195 integration tests (952 total) with zero failures, errors or skips. SMTP was disabled. `academic_platform_test` matched head `e4a712bc5930`. Development reached `e4a712bc5930` at `d5e6f76`. All 11 positions were preserved and all 36 table counts matched.
+On `bae5a1f0d1ef89cad60edc2b8bb27d736f72e58c`, `python run_s07_regression.py` passed 757 unit and 203 integration tests (960 total) with zero failures, errors or skips. SMTP was disabled. `academic_platform_test` matched head `e4a712bc5930`. Development reached `e4a712bc5930` at `d5e6f76`. All 11 positions were preserved and all 36 table counts matched.
 
 ## Completed work
 
@@ -71,7 +71,10 @@ On `78c79bebdbc969a160f0639bd17a8f4758304e99`, `python run_s07_regression.py` pa
 - [x] Run `python s07b_requirement_migration.py --upgrade-test`. Both restored archives passed upgrade, downgrade and re-upgrade. The development copy retained all 11 positions. All 36 table counts matched after upgrade. The test database reached `e4a712bc5930` and passed all seven focused tests and the 952-test regression.
 - [x] Back up, rehearse and upgrade development with `python s07b_requirement_migration.py --upgrade-development`.
 - [x] Add SUPER_ADMIN extraction, approval and latest-version routes. Approval compares the submitted source and expected version under a position lock. A temporary PostgreSQL run with mocked auth and extraction passed eight tests. Two simultaneous writes returned 201 and 409.
-- [ ] Verify the eight API tests with project authentication and fixtures, then run both suites (960 expected). Add a repeatable concurrent approval test in the project suite.
+- [x] Verify all eight approval API tests and both regression suites (960 passed).
+- [x] Add an independent-session approval race test and an exact-version reader for the original advert and criteria. Eleven storage and concurrency tests passed with a minimal PostgreSQL fixture.
+- [ ] Verify all 19 requirement integration tests and both suites (964 expected).
+- [ ] Decide when the version becomes fixed for a position and enforce that rule across matching and later approvals.
 
 For a position, POST `/positions/{position_id}/requirements/extract` to obtain a draft. Review and edit only `position_requirements`, then POST the complete review body to `/positions/{position_id}/requirements/approve`. A 409 requires a fresh review. GET `/positions/{position_id}/requirements/latest` reads the most recent approval. Extraction does not persist a draft. Matching still uses the previous workflow.
 
