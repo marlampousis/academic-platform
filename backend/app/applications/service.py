@@ -1,6 +1,7 @@
 from datetime import date, datetime
 from pathlib import Path
 
+from app.application_status_history.service import create_status_history_entry
 from app.applications.models import Application
 from app.applications.snapshot_storage import stage_snapshot
 from app.notifications.service import notify_application_submitted
@@ -214,6 +215,10 @@ def submit_application(db: Session, application: Application):
             raise SnapshotUnavailable() from exc
         application.status = "SUBMITTED"
         application.submitted_at = application.updated_at = datetime.utcnow()
+        create_status_history_entry(
+            db=db, application_id=application.id, previous_status="DRAFT",
+            new_status="SUBMITTED", changed_by=application.user_id,
+        )
         notify_application_submitted(db=db, user_id=application.user_id,
                                      application_id=application.id, commit=False)
         db.commit()

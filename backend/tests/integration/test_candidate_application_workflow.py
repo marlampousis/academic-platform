@@ -350,6 +350,14 @@ class TestCandidateApplicationWorkflow(unittest.TestCase):
             self.assertEqual(snapshot["application_id"], application_id)
             self.assertEqual(snapshot["profile"]["id"], profile_id)
             self.assertEqual(snapshot["documents"], [])
+            self.assertEqual(
+                db.execute(text("""
+                    SELECT changed_by FROM application_status_history
+                    WHERE application_id = :aid AND previous_status = 'DRAFT'
+                      AND new_status = 'SUBMITTED'
+                """), {"aid": application_id}).scalar_one(),
+                candidate_id,
+            )
             notification_id = db.execute(
                 text("""
                     SELECT id FROM notifications
@@ -410,6 +418,7 @@ class TestCandidateApplicationWorkflow(unittest.TestCase):
             self.assertEqual(
                 history,
                 [
+                    ("DRAFT", "SUBMITTED"),
                     ("SUBMITTED", "UNDER_REVIEW"),
                     ("UNDER_REVIEW", "ELIGIBLE"),
                 ],
