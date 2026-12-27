@@ -4,7 +4,7 @@
 
 ## Verified checkpoint
 
-On `af62841c1fa8805e39692cb57b2ff0a1d590abe4`, `python run_s07_regression.py` passed 761 unit and 214 integration tests (975 total) with zero failures, errors or skips. SMTP was disabled. `academic_platform_test` matched head `f51ad20ce684`. Development remains at `e4a712bc5930` pending the lock migration.
+On `af62841c1fa8805e39692cb57b2ff0a1d590abe4`, `python run_s07_regression.py` passed 761 unit and 214 integration tests (975 total) with zero failures, errors or skips. SMTP was disabled. `academic_platform_test` matched head `f51ad20ce684`. Development reached `f51ad20ce684` at `bc26eae` with 11 positions preserved and all 37 table counts matched.
 
 ## Completed work
 
@@ -83,12 +83,12 @@ On `af62841c1fa8805e39692cb57b2ff0a1d590abe4`, `python run_s07_regression.py` pa
 - [x] Confirm that draft previews may change until the first submitted application match. A position represents one round. Locking applies to subsequent matches and previews.
 - [x] Add lock storage and a transactional selection helper. The migration cycle and 16 focused tests passed on a minimal PostgreSQL fixture. Existing reports do not create retroactive locks.
 - [x] Run `python s07b_lock_migration.py --upgrade-test`. Both archive rehearsals passed. The restored development copy preserved 11 positions and matched all 37 table counts after upgrade. All 24 focused tests and the 975-test regression passed.
-- [ ] Run `python s07b_lock_migration.py --upgrade-development` and confirm the persisted position count, table counts and Alembic head.
-- [ ] Connect the matching route and verify simultaneous approval and matching requests.
+- [x] Run `python s07b_lock_migration.py --upgrade-development` and confirm the persisted position count, table counts and Alembic head.
+- [x] Connect the route and test both orderings of simultaneous approvals and matches with isolated PostgreSQL sessions.
 
-For a position, POST `/positions/{position_id}/requirements/extract` to obtain a draft. Review and edit only `position_requirements`, then POST the complete review body to `/positions/{position_id}/requirements/approve`. A 409 requires a fresh review. GET `/positions/{position_id}/requirements/latest` reads the most recent approval. Extraction does not persist a draft. Matching still uses the previous workflow.
+For a position, POST `/positions/{position_id}/requirements/extract` to obtain a draft. Review and edit only `position_requirements`, then POST the complete review body to `/positions/{position_id}/requirements/approve`. A 409 requires a fresh review. GET `/positions/{position_id}/requirements/latest` reads the most recent approval. Extraction does not persist a draft. Candidate matching reads the approved advert and criteria. Draft previews follow newer approvals until the first submitted match. Once the submitted inputs validate, the lock commits before the provider call and survives a provider outage. Missing evidence rolls back a staged lock. New matching artifacts record the approval ID, position ID and version.
 
-- [ ] Bind matching to one approved version per recruitment round. Test two candidates, later advert edits and missing approvals. Preserve historical reports.
+- [ ] Verify 20 router tests, 31 requirement integration tests and both suites (982 expected). Check two candidates, later advert edits, missing approvals, preview history and provider failures with the full project fixtures.
 
 ### Final checks
 
