@@ -90,6 +90,10 @@ def build_evaluation_draft_review_context(
         ):
             continue
 
+        citations = getattr(report, "citations", None)
+        if citations is not None and citations.source == "DRAFT_AT_MATCH":
+            continue
+
         draft = report.matching_draft
 
         if (
