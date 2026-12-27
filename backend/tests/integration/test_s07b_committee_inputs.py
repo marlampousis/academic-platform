@@ -1,5 +1,6 @@
 """Committee evidence summaries and audit data without external provider calls."""
 import unittest
+from copy import deepcopy
 from unittest.mock import Mock
 
 from app.ai.services.academic_matching_service import AcademicMatchingService
@@ -44,7 +45,7 @@ class TestCommitteeInputs(unittest.TestCase):
         self.assertNotIn("review_versions", str(data))
         self.assertNotIn("membership_id", str(data))
 
-    def test_saved_version_survives_correction(self):
+    def save_assessment(self):
         self.decide(self.reviewer, 0, "VERIFIED")
         context = self.context()
         validation = context.authorized.validation
@@ -60,6 +61,10 @@ class TestCommitteeInputs(unittest.TestCase):
             committee_assignment_id=self.assignment, draft=draft, validation_context=validation,
             source_matching_artifact_id=context.matching_report.artifact_id, latency_ms=1,
             review_context=context)
+        return aid, draft, run, context
+
+    def test_saved_version_survives_correction(self):
+        aid, draft, run, context = self.save_assessment()
         self.decide(self.reviewer, 1, "REJECTED")
         self.db.expunge_all()
         from app.ai.services.committee_matching_access_service import authorize_committee_matching_access
@@ -130,3 +135,66 @@ class TestCommitteeInputs(unittest.TestCase):
                        "eligible_membership_ids", "rejection_reason"):
             self.assertNotIn(marker, after.text)
             self.assertNotIn(marker, private.text)
+
+    def edit_case(self):
+        aid, draft, _, _ = self.save_assessment()
+        path = f"/ai/committee/applications/{self.app}/evaluation-drafts/{aid}"
+        headers = {"Authorization": "Bearer " + create_access_token(str(self.reviewer))}
+        request = dict(criterion_id=draft.criterion_drafts[0].criterion_id, expected_version=1,
+                       assessment="Review the submitted evidence.", reason="Clarify the scope",
+                       uncertainty="Evidence incomplete", missing_information=["Additional detail"])
+        return aid, path, headers, request
+
+    def test_two_edits_preserve_original_after_live_changes(self):
+        aid, path, headers, request = self.edit_case()
+        original = deepcopy(self.db.get(AIArtifact, aid).payload_json)
+        first = self.client.post(path + "/edits", headers=headers, json=request)
+        self.assertEqual(first.status_code, 201, first.text)
+        self.execute("UPDATE degrees SET title='New live title' WHERE id=:d", d=self.degree)
+        self.execute("""UPDATE academic_positions SET title='New live advert'
+                        WHERE id=(SELECT position_id FROM applications WHERE id=:a)""", a=self.app)
+        self.db.commit()
+        self.decide(self.reviewer, 1, "REJECTED")
+        second = dict(request, expected_version=2, assessment="Additional review required.",
+                      reason="Clarify uncertainty")
+        response = self.client.post(path + "/edits", headers=headers, json=second)
+        self.assertEqual(response.status_code, 201, response.text)
+        self.db.expunge_all()
+        reviewed = self.client.get(path + "/reviewed", headers=headers)
+        self.assertEqual(reviewed.status_code, 200, reviewed.text)
+        self.assertEqual(reviewed.json()["current_version"], 3)
+        section = reviewed.json()["evaluation_draft"]["criterion_drafts"][0]
+        self.assertEqual(section["assessment"], second["assessment"])
+        history = self.client.get(path + "/history", headers=headers)
+        self.assertEqual(history.status_code, 200, history.text)
+        events = history.json()["events"]
+        self.assertEqual([e["new_version"] for e in events], [2, 3])
+        self.assertEqual([e["reason"] for e in events], [request["reason"], second["reason"]])
+        self.assertTrue(all(e["reviewer_id"] == self.reviewer and e["created_at"] for e in events))
+        self.assertEqual(events[0]["before_json"], original["evaluation_draft"]["criterion_drafts"][0])
+        self.assertEqual(events[0]["after_json"], events[1]["before_json"])
+        self.assertEqual(events[1]["after_json"], section)
+        self.assertEqual(self.db.get(AIArtifact, aid).payload_json, original)
+
+    def test_stale_correction_does_not_append_history(self):
+        _, path, headers, request = self.edit_case()
+        first = self.client.post(path + "/edits", headers=headers, json=request)
+        self.assertEqual(first.status_code, 201, first.text)
+        stale = self.client.post(path + "/edits", headers=headers,
+                                 json=dict(request, assessment="Stale correction"))
+        self.assertEqual(stale.status_code, 409, stale.text)
+        history = self.client.get(path + "/history", headers=headers).json()
+        self.assertEqual((history["current_version"], len(history["events"])), (2, 1))
+        self.assertEqual(history["events"][0]["event_id"], first.json()["event_id"])
+
+    def test_candidate_cannot_read_or_append_committee_corrections(self):
+        aid, path, headers, request = self.edit_case()
+        candidate = {"Authorization": "Bearer " + create_access_token(str(self.owner))}
+        for suffix in ("", "/history", "/reviewed"):
+            response = self.client.get(path + suffix, headers=candidate)
+            self.assertIn(response.status_code, (403, 404))
+        response = self.client.post(path + "/edits", headers=candidate, json=request)
+        self.assertIn(response.status_code, (403, 404))
+        self.db.expire_all()
+        self.assertEqual(self.db.get(AIArtifact, aid).version, 1)
+        self.assertEqual(self.client.get(path + "/history", headers=headers).json()["events"], [])
