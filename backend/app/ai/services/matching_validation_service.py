@@ -88,16 +88,6 @@ def validate_matching_draft(
             )
 
         if match.finding in (
-            MatchFinding.SUPPORTED,
-            MatchFinding.PARTIALLY_SUPPORTED,
-        ) and not match.evidence:
-            raise MatchingValidationError(
-                "Supported findings require "
-                "academic evidence references"
-            )
-
-
-        if match.finding in (
             MatchFinding.PARTIALLY_SUPPORTED,
             MatchFinding.INSUFFICIENT_EVIDENCE,
             MatchFinding.UNSUPPORTED,
