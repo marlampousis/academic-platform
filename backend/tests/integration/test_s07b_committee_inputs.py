@@ -1,5 +1,11 @@
 """Committee evidence summaries and audit data without external provider calls."""
 import unittest
+from unittest.mock import Mock
+
+from app.ai.services.academic_matching_service import AcademicMatchingService
+from app.ai.services.application_matching_context_service import get_application_matching_context
+from app.ai.schemas.matching import PositionRequirements
+from app.core.security import create_access_token
 
 import test_s07b_matching_snapshot as snapshots
 from app.ai.schemas.evaluation_draft import AcademicEvaluationDraft
@@ -64,3 +70,50 @@ class TestCommitteeInputs(unittest.TestCase):
         self.db.commit()
         with self.assertRaises(CommitteeMatchingAccessDenied):
             self.context()
+
+    def test_candidate_matching_prompt_unchanged_after_private_reviews(self):
+        def capture():
+            context = get_application_matching_context(self.db, application_id=self.app)
+            requirements = PositionRequirements(
+                position_id=context.position.position_id, position_title=context.position.title,
+                requirements=[dict(requirement_id="REQ-001", category="RESEARCH",
+                                   priority="REQUIRED", description="Research experience",
+                                   source_excerpt=context.position.description)],
+            )
+            provider = Mock()
+            provider.invoke.return_value = dict(
+                application_id=self.app, position_id=context.position.position_id,
+                profile_id=context.candidate.profile_id, summary="Manual review required",
+                matches=[dict(requirement_id="REQ-001", finding="INSUFFICIENT_EVIDENCE",
+                              explanation="Insufficient records", uncertainty="Review needed")],
+            )
+            draft = AcademicMatchingService(runnable=provider).match(
+                context=context, requirements=requirements)
+            provider.invoke.assert_called_once()
+            return provider.invoke.call_args.args[0], draft.model_dump(mode="json")
+
+        before = capture()
+        for version, status in enumerate(("REJECTED", "VERIFIED")):
+            self.decide(self.reviewer, version, status)
+            self.db.expire_all()
+            self.assertEqual(capture(), before)
+        for marker in ("Private reason", "document_verification", "review_versions",
+                       "eligible_membership_ids", "rejection_reason"):
+            self.assertNotIn(marker, before[0])
+
+    def test_candidate_report_does_not_expose_private_review_history(self):
+        headers = {"Authorization": "Bearer " + create_access_token(str(self.owner))}
+        artifact_id = self.context().matching_report.artifact_id
+        path = f"/ai/matching-artifacts/{artifact_id}"
+        before = self.client.get(path, headers=headers)
+        self.assertEqual(before.status_code, 200, before.text)
+        self.decide(self.reviewer, 0, "REJECTED")
+        private = self.client.get(self.url, headers=headers)
+        self.assertIn(private.status_code, (403, 404))
+        after = self.client.get(path, headers=headers)
+        self.assertEqual(after.status_code, 200, after.text)
+        self.assertEqual(before.json(), after.json())
+        for marker in ("Private reason", "verification_audit", "review_versions",
+                       "eligible_membership_ids", "rejection_reason"):
+            self.assertNotIn(marker, after.text)
+            self.assertNotIn(marker, private.text)
