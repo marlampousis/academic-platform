@@ -4,7 +4,7 @@
 
 ## Verified checkpoint
 
-On `4e9bad7e60be1c668432b2efb4435af2a229080d`, `python run_s07_regression.py` passed 761 unit and 221 integration tests (982 total) with zero failures, errors or skips. SMTP was disabled. `academic_platform_test` matched head `f51ad20ce684`. Development reached `f51ad20ce684` at `bc26eae` with 11 positions preserved and all 37 table counts matched.
+On `e2c7e9d5b07bc27a7500575322233f06630498ec`, `python run_s07_regression.py` passed 761 unit and 226 integration tests (987 total) with zero failures, errors or skips. SMTP was disabled. `academic_platform_test` matched head `f51ad20ce684`. Development reached `f51ad20ce684` at `bc26eae` with 11 positions preserved and all 37 table counts matched.
 
 ## Completed work
 
@@ -94,8 +94,10 @@ For a position, POST `/positions/{position_id}/requirements/extract` to obtain a
 
 - [x] Record the run ID, configured provider and model, matching prompt version, approval reference and evidence source inside new candidate matching artifacts. Submitted matches reference the immutable application snapshot and capture time. Draft previews retain cited evidence only.
 - [x] Validate new traces against the run and original approval on retrieval. Check submitted snapshot time and locked version. Preserve legacy reports without inventing metadata.
-- [ ] Verify 10 matching integration tests and both suites (987 expected). Local verification used a minimal PostgreSQL fixture and mocked provider.
-- [ ] Extend traceability to committee drafts. Verify source matching artifact, evidence and review versions, original AI findings and human corrections. Keep private assessment data outside candidate responses.
+- [x] Verify all 10 matching integration tests and both suites (987 passed).
+- [x] Add an internal assessment trace to new API-generated committee drafts. Record run, provider, model, prompt version, matching artifact and run, known approval ID and original feedback event IDs. Exclude known draft previews. Label sources without citations LEGACY_UNKNOWN.
+- [ ] Verify the committee trace after a corrected finding, including the unchanged original draft and verification versions. Run the full regression (993 expected).
+- [ ] Verify the separate human edit history and reconstructed assessment against the original draft. Keep private assessment data outside candidate responses.
 - [ ] Check historical review after changes to the candidate profile, advert and reviewer decisions. Maintain the prompt version registry when prompts change.
 
 ### Final checks
