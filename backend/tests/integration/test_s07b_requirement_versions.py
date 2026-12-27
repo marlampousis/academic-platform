@@ -20,6 +20,8 @@ class TestRequirementVersions(unittest.TestCase):
         self.addCleanup(stack.close)
         fx = stack.enter_context(evaluation_concurrency_fixture(pending_decisions=True))
         self.db = stack.enter_context(isolated_test_session())
+        self.aid = fx["application_id"]
+        self.other = fx["other_id"]
         self.admin = fx["admin_id"]
         self.candidate = fx["candidate_id"]
         self.pid = self.db.execute(text(
@@ -111,3 +113,60 @@ class TestRequirementVersions(unittest.TestCase):
         self.insert()
         with self.assertRaises(ApprovalUnavailable):
             load_approved_requirements(self.db, position_id=self.pid, version=1)
+
+    def select_version(self, owner=None):
+        from app.ai.services.approved_requirements import select_matching_requirements
+
+        uid = owner or self.candidate
+        aid = self.db.scalar(text("SELECT id FROM applications WHERE position_id=:p AND user_id=:u"),
+                             {"p": self.pid, "u": uid})
+        return select_matching_requirements(self.db, application_id=aid, position_id=self.pid,
+                                            owner_id=uid).version
+
+    def test_preview_can_change_until_first_submitted_match(self):
+        self.insert()
+        self.db.execute(text("UPDATE applications SET status='DRAFT', submitted_at=NULL WHERE id=:a"),
+                        {"a": self.aid})
+        self.assertEqual(self.select_version(), 1)
+        self.insert(version=2)
+        self.assertEqual(self.select_version(), 2)
+        self.assertEqual(self.select_version(self.other), 2)
+        self.reject(version=3)
+        self.assertEqual(self.select_version(), 2)
+
+    def test_both_submitted_candidates_keep_locked_version_after_advert_edit(self):
+        self.insert()
+        self.assertEqual(self.select_version(), 1)
+        self.db.execute(text("UPDATE academic_positions SET description='Edited' WHERE id=:id"),
+                        {"id": self.pid})
+        self.assertEqual(self.select_version(self.other), 1)
+        self.reject(version=2)
+
+    def test_missing_or_stale_approval_does_not_lock(self):
+        with self.assertRaises(ApprovalUnavailable):
+            self.select_version()
+        self.insert()
+        self.db.execute(text("UPDATE academic_positions SET description='Edited' WHERE id=:id"),
+                        {"id": self.pid})
+        with self.assertRaises(ApprovalUnavailable):
+            self.select_version()
+        self.assertEqual(self.db.scalar(text(
+            "SELECT count(*) FROM position_requirement_locks WHERE position_id=:p"
+        ), {"p": self.pid}), 0)
+
+    def test_database_denies_draft_lock(self):
+        self.insert()
+        self.db.execute(text("UPDATE applications SET status='DRAFT', submitted_at=NULL WHERE id=:a"),
+                        {"a": self.aid})
+        with self.assertRaises(IntegrityError), self.db.begin_nested():
+            self.db.execute(text("INSERT INTO position_requirement_locks "
+                                 "(position_id,version,application_id) VALUES (:p,1,:a)"),
+                            {"p": self.pid, "a": self.aid})
+
+    def test_lock_cannot_be_replaced_or_deleted(self):
+        self.insert()
+        self.select_version()
+        for sql in ("UPDATE position_requirement_locks SET version=2 WHERE position_id=:p",
+                    "DELETE FROM position_requirement_locks WHERE position_id=:p"):
+            with self.assertRaises(IntegrityError), self.db.begin_nested():
+                self.db.execute(text(sql), {"p": self.pid})
