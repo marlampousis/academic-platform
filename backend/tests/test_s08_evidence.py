@@ -52,3 +52,54 @@ class TestKit(unittest.TestCase):
             row = self.data[path] if path == "/_identity" else self.data[path][0]
             with patch.dict(row, {key:value}), self.assertRaises(ValueError):
                 kit.inspect_draft(self.api, 4)
+
+    def prepare_links(self):
+        from s08_demo import cohort
+        records = cohort()[0]["records"]
+        for tid, (group, kind, suffix, _) in enumerate(kit.COLLECTIONS, 10):
+            self.data["/document-types/"].append(dict(id=tid, code=suffix, is_active=True))
+            self.data["/positions/8/required-documents"].append(dict(document_type_id=tid, is_required=True))
+            self.data["/documents/me"].append(dict(id=tid,user_id=2,file_name=f"C01_{suffix}.pdf",document_type_id=tid))
+            self.data["/applications/4/documents"].append(dict(document_id=tid))
+            self.data["/"+group.replace("_","-")+"/me"] = [
+                dict(r, id=i) for i,r in enumerate(records[group],1)]
+            for i in range(1,len(records[group])+1):
+                self.data[f"/documents/evidence/{kind}/{i}"] = []
+
+    def test_links_and_retry(self):
+        self.prepare_links()
+        plan = kit.link_preview(self.api, 4)
+        self.assertEqual(len(plan), 9)
+        def api(method, path):
+            if method == "PUT":
+                url, doc = path.rsplit("/", 1)
+                self.data[url].append(int(doc))
+                self.posts.append(path)
+                return SimpleNamespace(status_code=204)
+            return self.api(method, path)
+        kit.save_links(api, 4, plan)
+        kit.save_links(api, 4, kit.link_preview(api, 4))
+        self.assertEqual(len(self.posts), 9)
+        self.assertIn("/documents/evidence/publication/4/11", self.posts)
+
+    def test_changed_credential_blocks_save(self):
+        self.prepare_links()
+        plan = kit.link_preview(self.api, 4)
+        self.data["/degrees/me"][0]["end_year"] = 2021
+        with self.assertRaises(ValueError):
+            kit.save_links(self.api, 4, plan)
+        self.assertFalse(self.posts)
+
+    def test_unattached_file_rejected(self):
+        self.prepare_links()
+        self.data["/applications/4/documents"].pop()
+        with self.assertRaises(ValueError):
+            kit.link_preview(self.api, 4)
+
+    def test_stale_preview(self):
+        self.prepare_links()
+        plan = kit.link_preview(self.api, 4)
+        self.data["/documents/evidence/degree/1"].append(10)
+        with self.assertRaises(ValueError):
+            kit.save_links(self.api, 4, plan)
+        self.assertFalse(self.posts)
