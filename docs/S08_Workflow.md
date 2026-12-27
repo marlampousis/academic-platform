@@ -1,0 +1,29 @@
+# S08 | Candidate and committee journeys
+
+S07C was fast-forwarded into S08 at 7d5a7ba. The previous regression passed 1,010 tests. Two acceptance items remain open. Demonstrate the Streamlit decision form on synthetic records and obtain supervisor guidance on genuine ties and the last vacancy.
+
+## Data preparation
+
+The local preflight found the four roles in academic_platform_test but no users, active administrator, reference rows or applications. Preserve the regression database. Use a separate local academic_platform_s08 database created from the empty migrated test template. Do not copy development records. Never run schema.sql against PostgreSQL.
+
+From backend, close test database sessions, set `$env:EMAIL_ENABLED = "false"`, then run:
+
+```powershell
+python s08_demo.py
+python -m unittest discover -s tests -p "test_s08_demo.py" -v
+python s08_demo.py --check
+```
+
+If all pass and the demo does not exist, run `python s08_demo.py --create`. The local PostgreSQL role needs database creation and template privileges. Enter three different disposable passwords (12 characters minimum, 72 UTF-8 bytes maximum). Each role shares a password only for this isolated local exercise. Keep passwords private. Never expose the demo server. No .env file is edited.
+
+Database creation is separate from the seed transaction. An interrupted or failed transaction can leave an empty database. After diagnosing the error, use --resume-empty only for that empty S08 copy. There is no overwrite or drop option. The default application still points at development. Do not enter demo credentials or record decisions there.
+
+## Acceptance checks
+
+- [x] Adapt the companion kit and compare the offline cohort with the source. Degree completion and publication status are synthetic declarations, not evidence findings.
+- [ ] Verify 24 profiles, 18 degrees, 57 publications, 45 teaching rows, 12 projects and 29 login-handler checks on PostgreSQL. Accounts are thesis.c01 through thesis.c24, thesis.r01 through thesis.r04, and thesis.admin, all at example.org.
+- [ ] Launch an isolated test API and UI with separate files and signing key. Confirm four reviewer logins through the client.
+- [ ] Create positions from backend/s08_positions.json through the test admin. Use C01–08 for Machine Learning, C09–16 for Financial Economics, C17–24 for Digital Humanities. Assign R01 chair, R02 member, R03 secretary and keep R04 unassigned.
+- [ ] Run candidate registration, credential editing, Greek and English CV confirmation, evidence upload, mandatory document checks, submission and snapshot preservation.
+- [ ] Run admin eligibility and assignment, reviewer verification, advisory drafts, corrections, conflict, scoring, report lock and export.
+- [ ] Record the synthetic committee decision with a minutes reference. Save redacted evidence for success, missing evidence and access denial.

@@ -1,0 +1,17 @@
+[
+  {
+    "code": "P1",
+    "title": "Machine Learning",
+    "description": "Required: a PhD in Machine Learning, at least two distinct publications in Machine Learning, and teaching in two distinct academic years. Desirable: research project experience in Machine Learning."
+  },
+  {
+    "code": "P2",
+    "title": "Financial Economics",
+    "description": "Required: a PhD in Financial Economics, at least two distinct publications in Financial Economics, and teaching in two distinct academic years. Desirable: research project experience in Financial Economics."
+  },
+  {
+    "code": "P3",
+    "title": "Digital Humanities",
+    "description": "Required: a PhD in Digital Humanities, at least two distinct publications in Digital Humanities, and teaching in two distinct academic years. Desirable: research project experience in Digital Humanities."
+  }
+]
