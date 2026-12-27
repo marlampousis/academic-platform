@@ -997,7 +997,7 @@ class TestCandidateApplicationWorkflow(unittest.TestCase):
 
             forbidden_decision = client.put(
                 decision_url,
-                json={"decision": "SELECTED"},
+                json={"decision": "SELECTED", "decision_reference": "Minutes 1/2026"},
                 headers=candidate_headers,
             )
 
@@ -1013,6 +1013,7 @@ class TestCandidateApplicationWorkflow(unittest.TestCase):
                 json={
                     "decision": "SELECTED",
                     "final_comment": "Candidate selected",
+                    "decision_reference": "Minutes 1/2026",
                 },
                 headers=admin_headers,
             )
@@ -1036,7 +1037,7 @@ class TestCandidateApplicationWorkflow(unittest.TestCase):
             # 44. Finalized decisions cannot be overwritten.
             overwrite = client.put(
                 decision_url,
-                json={"decision": "NOT_SELECTED"},
+                json={"decision": "NOT_SELECTED", "decision_reference": "Minutes 2/2026"},
                 headers=admin_headers,
             )
 

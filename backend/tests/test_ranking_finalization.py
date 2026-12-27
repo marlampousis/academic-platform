@@ -58,6 +58,7 @@ class TestRankingFinalization(unittest.TestCase):
                 decision="REJECTED",
                 final_comment="Changed decision",
                 decided_by=2,
+                decision_reference="Minutes 1/2026",
             )
 
         self.assertEqual(context.exception.status_code, 409)
