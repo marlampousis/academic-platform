@@ -18,10 +18,18 @@ If all pass and the demo does not exist, run `python s08_demo.py --create`. The 
 
 Database creation is separate from the seed transaction. An interrupted or failed transaction can leave an empty database. After diagnosing the error, use --resume-empty only for that empty S08 copy. There is no overwrite or drop option. The default application still points at development. Do not enter demo credentials or record decisions there.
 
+## Local launch after successful creation
+
+The Windows run at 64c1f36 committed 29 synthetic accounts in academic_platform_s08. Never repeat creation or import the ZIP into development. The reference seed produced 388 departments. Its 389 input rows include two Aristotle University departments of Physical Education and Sport Science in different cities with the same Greek name. The current seeder matches on institution and Greek name. Do not rely on that pair for city-specific tests.
+
+Run from backend with the project's virtual environment in both terminals. In terminal A, run `python s08_launch.py check`, then `python s08_launch.py api`. Leave the API running. In terminal B run `python s08_launch.py logins`. This calls /auth/login and /users/me for each demo account and updates its last-login time. Use the existing three role passwords privately. Then run `python s08_launch.py ui` and open http://127.0.0.1:8508. Verify the S08 banner before logging in.
+
+The demo API uses http://127.0.0.1:8008/s08, an ephemeral signing key and a dedicated AcademicPlatform_S08/uploads directory under the user's home. Sessions expire on API restart. Email is off. Keep the exercise synthetic. Use the ordinary login flow only on the demo UI. Ctrl+C stops each process. No changes to the project's .env files are needed.
+
 ## Acceptance checks
 
 - [x] Adapt the companion kit and compare the offline cohort with the source. Degree completion and publication status are synthetic declarations, not evidence findings.
-- [ ] Verify 24 profiles, 18 degrees, 57 publications, 45 teaching rows, 12 projects and 29 login-handler checks on PostgreSQL. Accounts are thesis.c01 through thesis.c24, thesis.r01 through thesis.r04, and thesis.admin, all at example.org.
+- [x] Verify 24 profiles, 18 degrees, 57 publications, 45 teaching rows, 12 projects and 29 login-handler checks on PostgreSQL. Accounts are thesis.c01 through thesis.c24, thesis.r01 through thesis.r04, and thesis.admin, all at example.org.
 - [ ] Launch an isolated test API and UI with separate files and signing key. Confirm four reviewer logins through the client.
 - [ ] Create positions from backend/s08_positions.json through the test admin. Use C01–08 for Machine Learning, C09–16 for Financial Economics, C17–24 for Digital Humanities. Assign R01 chair, R02 member, R03 secretary and keep R04 unassigned.
 - [ ] Run candidate registration, credential editing, Greek and English CV confirmation, evidence upload, mandatory document checks, submission and snapshot preservation.

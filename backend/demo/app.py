@@ -1,4 +1,5 @@
 
+import os
 import requests
 import streamlit as st
 
@@ -9,7 +10,8 @@ from committee_review import committee_ai_review_page
 from evaluation_review import committee_evaluation_review_page
 from committee_decision import render_committee_decision
 
-API_URL = "http://127.0.0.1:8000"
+S08_MODE = os.environ.get("ACADEMIC_S08_UI") == "1"
+API_URL = "http://127.0.0.1:8008/s08" if S08_MODE else "http://127.0.0.1:8000"
 
 st.set_page_config(
     page_title="Academic Credentials Platform",
@@ -1942,6 +1944,17 @@ def reviewer_dashboard():
 
 def main():
     st.title("🎓 Intelligent Academic Credentials Platform")
+
+    if S08_MODE:
+        st.info("S08 · Synthetic data only · academic_platform_s08 · Email disabled")
+        try:
+            check = api_request("GET", "/_identity", timeout=3)
+            if check.status_code != 200 or check.json().get("database") != "academic_platform_s08":
+                st.error("S08 API identity check failed. Stop before signing in.")
+                return
+        except (requests.RequestException, ValueError):
+            st.error("Start the S08 API on port 8008 before signing in.")
+            return
 
     if "token" not in st.session_state:
         st.session_state.token = None
