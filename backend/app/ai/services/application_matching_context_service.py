@@ -39,6 +39,7 @@ def get_application_matching_context(
     db: Session,
     *,
     application_id: int,
+    approved_position: PositionContext | None = None,
 ) -> ApplicationMatchingContext:
 
     if application_id <= 0:
@@ -64,7 +65,7 @@ def get_application_matching_context(
             raise SubmittedEvidenceUnavailable()
         candidate = submitted_candidate(application, snapshot.evidence)
 
-    position = get_position_context(
+    position = approved_position or get_position_context(
         db,
         position_id=application.position_id,
     )
