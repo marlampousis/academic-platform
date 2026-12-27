@@ -39,8 +39,10 @@ The demo API uses http://127.0.0.1:8008/s08, an ephemeral signing key and a dedi
 - [x] At d8c19b2 the extended candidate workflow passed in academic_platform_test. The specialization and PhD year changed while the submitted JSON stayed unchanged. All 27 focused tests passed and the C01 read-only check passed again.
 - [x] C04 draft 7720 on 4785 shows four attachments and six credential links. No PhD file is supplied.
 - [x] C04 validation listed only PhD Degree as missing and blocked submission. The separate integration test confirmed HTTP 400, preserved draft and no snapshot or status event. Keep 7720 in draft.
-- [ ] Run test_s08_registration.py on academic_platform_test. Verify registration, duplicate rejection, login, profile and credential edits, Greek text and account rollback.
+- [x] S08.2.9 passed through the HTTP integration test on academic_platform_test, including duplicate rejection, candidate login, Greek text, academic edits and account rollback.
+- [x] S08.2 closed at 0fe9dd85c9b73e7bf25464df14f1f3fe964740e6. Local python run_s07_regression.py at a27e164b850c with SMTP disabled passed 803 non-integration and 235 integration tests, 1,038 total. Zero failures, errors or skips. Working tree clean.
+- [ ] S08.3 offline PDF text check from backend with python s08_cv_preflight.py "$HOME\\Downloads\\S08_Evidence.zip". Check C01, C04, C07 and C08. This does not measure AI extraction accuracy.
 - [ ] Assign R01 chair, R02 member, R03 secretary and keep R04 unassigned.
-- [ ] Run candidate registration, credential editing, Greek and English CV confirmation, evidence upload, mandatory document checks, submission and snapshot preservation.
+- [ ] Verify Greek and English AI extraction, missing information, correction, duplicate prevention and explicit candidate confirmation before saving.
 - [ ] Run admin eligibility and assignment, reviewer verification, advisory drafts, corrections, conflict, scoring, report lock and export.
 - [ ] Record the synthetic committee decision with a minutes reference. Save redacted evidence for success, missing evidence and access denial.
