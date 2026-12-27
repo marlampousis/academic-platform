@@ -64,6 +64,18 @@ class OfflineExample:
                     requires_human_review=True)
 
 
+def check_disputed_case(draft):
+    """Only this synthetic case has no independently supported shortcoming."""
+    section = draft.criterion_drafts[0]
+    if section.weaknesses:
+        raise ValueError("No candidate weakness is substantiated in this fixture")
+    if not (section.uncertainty or "").strip():
+        raise ValueError("Missing explanation of uncertainty")
+    if not any(ref.collection == "research_projects" and ref.record_id == 31
+               for ref in section.evidence_references):
+        raise ValueError("Missing reference to synthetic project 31")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true", help="Send one synthetic case to Gemini")
@@ -87,7 +99,11 @@ def main():
         print("OFFLINE | scripted response only")
     draft = service.generate(context=context)
     print(draft.model_dump_json(indent=2))
-    print("Structure validated. Review the assessment manually for unresolved conflict, "
+    try:
+        check_disputed_case(draft)
+    except ValueError as exc:
+        raise SystemExit(f"Pilot review needed | {exc}") from None
+    print("Synthetic case checks passed. Review the assessment manually for unresolved conflict, "
           "human oversight and absence of scores or eligibility decisions.")
 
 
