@@ -296,6 +296,16 @@ class TestCandidateApplicationWorkflow(unittest.TestCase):
             reviewer_headers = login(reviewer_email)
             reviewer_2_headers = login(reviewer_2_email)
 
+            # Preserve the original degree and specialization in the submission.
+            degree = client.post(
+                "/degrees/", headers=candidate_headers,
+                json={"degree_type": "PhD", "title": "Financial Economics",
+                      "institution_name": "Example University", "end_year": 2020,
+                      "degree_status": "COMPLETED"},
+            )
+            self.assertEqual(degree.status_code, 201, degree.text)
+            degree_id = degree.json()["id"]
+
             # 7. Candidate creates an application.
             response = client.post(
                 "/applications/",
@@ -365,6 +375,34 @@ class TestCandidateApplicationWorkflow(unittest.TestCase):
                 """),
                 {"candidate_id": candidate_id},
             ).scalar_one()
+
+            # S08.2.8: change both live records through the authenticated API.
+            self.assertEqual(snapshot["profile"]["specialization"], "Finance and Economics")
+            self.assertEqual(
+                [(d["id"], d["end_year"]) for d in snapshot["degrees"]],
+                [(degree_id, 2020)],
+            )
+            profile_edit = client.put(
+                "/profiles/me", headers=candidate_headers,
+                json={"specialization": "Applied Econometrics"},
+            )
+            self.assertEqual(profile_edit.status_code, 200, profile_edit.text)
+            degree_edit = client.patch(
+                f"/degrees/{degree_id}", headers=candidate_headers, json={"end_year": 2021},
+            )
+            self.assertEqual(degree_edit.status_code, 200, degree_edit.text)
+            live = db.execute(text("""
+                SELECT p.specialization, d.end_year
+                FROM academic_profiles p JOIN degrees d ON d.profile_id = p.id
+                WHERE p.id = :pid AND d.id = :did AND p.user_id = :uid
+            """), {"pid": profile_id, "did": degree_id, "uid": candidate_id}).one()
+            self.assertEqual(tuple(live), ("Applied Econometrics", 2021))
+            preserved = db.execute(text("""
+                SELECT s.evidence FROM submission_snapshots s
+                JOIN applications a ON a.id = s.application_id
+                WHERE s.application_id = :aid AND a.status = 'SUBMITTED'
+            """), {"aid": application_id}).scalar_one()
+            self.assertEqual(preserved, snapshot, "Live edits changed submitted evidence")
 
             # 10. Candidate must not have admin permissions.
             forbidden = client.patch(
