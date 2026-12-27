@@ -160,7 +160,8 @@ def candidate_dashboard():
                     from s08_evidence import render
                     render(st, api_request, application_id)
 
-                if st.button("Validate Application"):
+                ready = False
+                if st.button("Validate Application") or S08_MODE:
                     validation = api_request(
                         "GET",
                         f"/applications/{application_id}/validation",
@@ -169,7 +170,10 @@ def candidate_dashboard():
                     if validation.status_code == 200:
                         result = validation.json()
 
-                        if result.get("can_submit"):
+                        ready = (result.get("can_submit") is True
+                                 and result.get("application_id") == application_id
+                                 and result.get("missing_required_documents") == [])
+                        if ready:
                             st.success(
                                 "Application is ready for submission."
                             )
@@ -194,7 +198,7 @@ def candidate_dashboard():
                     else:
                         display_api_error(validation)
 
-                if st.button("Submit Application"):
+                if st.button("Submit Application", disabled=S08_MODE and not ready):
                     validation = api_request(
                         "GET",
                         f"/applications/{application_id}/validation",

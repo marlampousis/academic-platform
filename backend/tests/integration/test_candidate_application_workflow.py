@@ -330,6 +330,42 @@ class TestCandidateApplicationWorkflow(unittest.TestCase):
             )
             self.assertEqual(duplicate.status_code, 409)
 
+            # Exercise the submit endpoint directly even when the UI disables it.
+            # Only this isolated fixture gets a temporary mandatory upload rule.
+            type_id = self.insert(
+                db, """
+                    INSERT INTO document_types (code, name, is_active)
+                    VALUES (:code, :name, true) RETURNING id
+                """, code=f"PHD_{suffix}", name=f"PhD Degree {suffix}",
+            )
+            rule_id = self.insert(
+                db, """
+                    INSERT INTO position_required_documents
+                        (position_id, document_type_id, is_required, created_at)
+                    VALUES (:pid, :tid, true, CURRENT_TIMESTAMP) RETURNING id
+                """, pid=position_id, tid=type_id,
+            )
+            blocked = client.post(
+                f"/applications/{application_id}/submit", headers=candidate_headers,
+            )
+            self.assertEqual(blocked.status_code, 400, blocked.text)
+            report = blocked.json()["detail"]["validation"]
+            self.assertFalse(report["can_submit"])
+            self.assertEqual(
+                [d["document_type_id"] for d in report["missing_required_documents"]],
+                [type_id],
+            )
+            state = db.execute(text("""
+                SELECT status, submitted_at,
+                    (SELECT count(*) FROM submission_snapshots WHERE application_id = :aid),
+                    (SELECT count(*) FROM application_status_history WHERE application_id = :aid)
+                FROM applications WHERE id = :aid
+            """), {"aid": application_id}).one()
+            self.assertEqual(tuple(state), ("DRAFT", None, 0, 0))
+            # Restore the original no-document test scenario for the positive path.
+            db.execute(text("DELETE FROM position_required_documents WHERE id = :rid"),
+                       {"rid": rule_id})
+
             # 9. Validate and submit the application.
             validation = client.get(
                 f"/applications/{application_id}/validation",

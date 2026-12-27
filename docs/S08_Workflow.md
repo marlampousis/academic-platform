@@ -37,7 +37,8 @@ The demo API uses http://127.0.0.1:8008/s08, an ephemeral signing key and a dedi
 - [x] C01 dashboard confirmed nine saved links. Expect one degree, four publications, three teaching records and one research project. CV remains attached only. The preview checks record values, filenames, types and attachment IDs. Only the guided upload checks file bytes. Review before saving. Do not rerun the standalone Test Kit seed.
 - [x] At 085bc8b, 27 focused tests and the candidate workflow integration test passed locally. C01 application 7719 for 4785 was submitted. The read-only check confirmed five original PDFs, nine academic records, nine links and the DRAFT to SUBMITTED event attributed to C01.
 - [ ] Run the extended test_candidate_application_workflow.py in academic_platform_test. Confirm that changing specialization and PhD year through the candidate API changes the live records while preserving the original submission JSON. The test rolls back. Leave C01 unchanged.
-- [ ] C04 on 4785 should remain a draft after attaching CV and publication list. Check that only PhD Degree is missing.
+- [x] C04 draft 7720 on 4785 shows four attachments and six credential links. No PhD file is supplied.
+- [ ] Confirm only PhD Degree is missing on validation and Submit stays disabled. Keep 7720 in draft. Exercise the independent HTTP 400 check inside the isolated workflow test.
 - [ ] Assign R01 chair, R02 member, R03 secretary and keep R04 unassigned.
 - [ ] Run candidate registration, credential editing, Greek and English CV confirmation, evidence upload, mandatory document checks, submission and snapshot preservation.
 - [ ] Run admin eligibility and assignment, reviewer verification, advisory drafts, corrections, conflict, scoring, report lock and export.
