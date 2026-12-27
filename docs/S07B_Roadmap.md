@@ -4,7 +4,7 @@
 
 ## Verified checkpoint
 
-On `78c79bebdbc969a160f0639bd17a8f4758304e99`, `python run_s07_regression.py` passed 757 unit and 195 integration tests (952 total) with zero failures, errors or skips. SMTP was disabled. `academic_platform_test` matched head `e4a712bc5930`. Development remains at `d3e870ba426f` pending its upgrade.
+On `78c79bebdbc969a160f0639bd17a8f4758304e99`, `python run_s07_regression.py` passed 757 unit and 195 integration tests (952 total) with zero failures, errors or skips. SMTP was disabled. `academic_platform_test` matched head `e4a712bc5930`. Development reached `e4a712bc5930` at `d5e6f76`. All 11 positions were preserved and all 36 table counts matched.
 
 ## Completed work
 
@@ -69,8 +69,12 @@ On `78c79bebdbc969a160f0639bd17a8f4758304e99`, `python run_s07_regression.py` pa
 - [x] Pass all 945 regression tests.
 - [x] Add storage for immutable source and requirement versions, active SUPER_ADMIN reference and database timestamp. Seven tests and the migration cycle passed against a minimal PostgreSQL fixture.
 - [x] Run `python s07b_requirement_migration.py --upgrade-test`. Both restored archives passed upgrade, downgrade and re-upgrade. The development copy retained all 11 positions. All 36 table counts matched after upgrade. The test database reached `e4a712bc5930` and passed all seven focused tests and the 952-test regression.
-- [ ] Back up, rehearse and upgrade development once test regression passes.
-- [ ] Enforce SUPER_ADMIN approval in the API and recheck the advert under lock. Test stale drafts, unauthorized writes and concurrent approvals.
+- [x] Back up, rehearse and upgrade development with `python s07b_requirement_migration.py --upgrade-development`.
+- [x] Add SUPER_ADMIN extraction, approval and latest-version routes. Approval compares the submitted source and expected version under a position lock. A temporary PostgreSQL run with mocked auth and extraction passed eight tests. Two simultaneous writes returned 201 and 409.
+- [ ] Verify the eight API tests with project authentication and fixtures, then run both suites (960 expected). Add a repeatable concurrent approval test in the project suite.
+
+For a position, POST `/positions/{position_id}/requirements/extract` to obtain a draft. Review and edit only `position_requirements`, then POST the complete review body to `/positions/{position_id}/requirements/approve`. A 409 requires a fresh review. GET `/positions/{position_id}/requirements/latest` reads the most recent approval. Extraction does not persist a draft. Matching still uses the previous workflow.
+
 - [ ] Bind matching to one approved version per recruitment round. Test two candidates, later advert edits and missing approvals. Preserve historical reports.
 
 ### Final checks
