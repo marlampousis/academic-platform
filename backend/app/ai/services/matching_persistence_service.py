@@ -56,6 +56,7 @@ def complete_matching_run(
     draft: AcademicMatchingDraft,
     latency_ms: int,
     context=None,
+    approval=None,
 ) -> int:
     """Atomically save the matching draft and successful run."""
 
@@ -90,6 +91,11 @@ def complete_matching_run(
             status="REVIEW_REQUIRED",
             version=1,
             payload_json={
+                **({"requirement_approval": {
+                    "id": approval.approval_id,
+                    "version": approval.version,
+                    "position_id": approval.position.position_id,
+                }} if approval is not None else {}),
                 **({"cited_evidence": capture_citations(context, draft, user_id)}
                    if context is not None else {}),
                 "position_requirements": (
