@@ -1,5 +1,10 @@
 """Candidate HTTP matching with real approval storage and no network calls."""
 import unittest
+from copy import deepcopy
+from sqlalchemy.orm.attributes import set_committed_value
+from app.ai.services.matching_retrieval_service import (
+    get_saved_matching_report, MatchingArtifactInvalid,
+)
 from contextlib import ExitStack
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -137,3 +142,72 @@ class TestApprovedMatching(unittest.TestCase):
         self.assertEqual(old.status_code, 200, old.text)
         self.assertEqual(old.json()["position_requirements"]["requirements"][0]["priority"],
                          "REQUIRED")
+
+    def submitted_artifact(self):
+        self.insert()
+        self.freeze(0)
+        response = self.post()
+        self.assertEqual(response.status_code, 200, response.text)
+        return self.db.query(AIArtifact).filter_by(
+            application_id=self.aid, artifact_type="ACADEMIC_MATCHING"
+        ).order_by(AIArtifact.id.desc()).first()
+
+    def read_report(self, row):
+        return get_saved_matching_report(
+            self.db, artifact_id=row.id, owner_user_id=self.people[0][0])
+
+    def test_submitted_provenance(self):
+        row = self.submitted_artifact()
+        trace = self.read_report(row).provenance
+        self.assertEqual(trace.run_id, row.run_id)
+        self.assertEqual((trace.provider, trace.model_name), ("gemini", "test-model"))
+        self.assertEqual(trace.prompt_version, "academic-matching-v1")
+        self.assertEqual(trace.evidence_source, "SUBMISSION_SNAPSHOT")
+        self.assertEqual(trace.snapshot_application_id, self.aid)
+        self.assertTrue(trace.snapshot_captured_at.endswith("+00:00"))
+        self.assertEqual(trace.approval.version, self.locked())
+        self.assertEqual(trace.approval.position_id, self.pid)
+
+    def test_legacy_report_has_no_invented_trace(self):
+        row = self.submitted_artifact()
+        payload = deepcopy(row.payload_json)
+        del payload["matching_provenance"]
+        # Simulate the old format only in memory. Never rewrite historical artifacts.
+        set_committed_value(row, "payload_json", payload)
+        self.assertIsNone(self.read_report(row).provenance)
+
+    def test_inconsistent_trace_is_rejected(self):
+        row = self.submitted_artifact()
+        original = deepcopy(row.payload_json)
+        for key, value in (("run_id", row.run_id + 1), ("provider", "other"),
+                           ("model_name", "wrong"), ("prompt_version", "unknown"),
+                           ("snapshot_application_id", self.aid + 1),
+                           ("snapshot_captured_at", None), ("evidence_source", "DRAFT_AT_MATCH")):
+            payload = deepcopy(original)
+            payload["matching_provenance"][key] = value
+            set_committed_value(row, "payload_json", payload)
+            with self.subTest(field=key), self.assertRaises(MatchingArtifactInvalid):
+                self.read_report(row)
+
+    def test_approval_is_checked_against_database(self):
+        row = self.submitted_artifact()
+        payload = deepcopy(row.payload_json)
+        payload["requirement_approval"]["id"] += 1
+        payload["matching_provenance"]["approval"] = payload["requirement_approval"]
+        set_committed_value(row, "payload_json", payload)
+        with self.assertRaises(MatchingArtifactInvalid):
+            self.read_report(row)
+
+    def test_preview_has_no_submission_reference(self):
+        self.db.execute(text("UPDATE applications SET status='DRAFT', submitted_at=NULL "
+                             "WHERE id=:a"), {"a": self.aid})
+        self.insert()
+        self.db.commit()
+        self.assertEqual(self.post().status_code, 200)
+        row = self.db.query(AIArtifact).filter_by(
+            application_id=self.aid, artifact_type="ACADEMIC_MATCHING"
+        ).order_by(AIArtifact.id.desc()).first()
+        trace = self.read_report(row).provenance
+        self.assertEqual(trace.evidence_source, "DRAFT_AT_MATCH")
+        self.assertIsNone(trace.snapshot_application_id)
+        self.assertIsNone(trace.snapshot_captured_at)
