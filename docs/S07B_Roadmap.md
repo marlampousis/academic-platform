@@ -4,7 +4,7 @@
 
 ## Verified checkpoint
 
-On `af62841c1fa8805e39692cb57b2ff0a1d590abe4`, `python run_s07_regression.py` passed 761 unit and 214 integration tests (975 total) with zero failures, errors or skips. SMTP was disabled. `academic_platform_test` matched head `f51ad20ce684`. Development reached `f51ad20ce684` at `bc26eae` with 11 positions preserved and all 37 table counts matched.
+On `4e9bad7e60be1c668432b2efb4435af2a229080d`, `python run_s07_regression.py` passed 761 unit and 221 integration tests (982 total) with zero failures, errors or skips. SMTP was disabled. `academic_platform_test` matched head `f51ad20ce684`. Development reached `f51ad20ce684` at `bc26eae` with 11 positions preserved and all 37 table counts matched.
 
 ## Completed work
 
@@ -68,7 +68,7 @@ On `af62841c1fa8805e39692cb57b2ff0a1d590abe4`, `python run_s07_regression.py` pa
 
 ## Remaining sprint work
 
-### S07B.8 Shared position requirements
+### S07B.8 Shared position requirements (complete)
 
 - [x] Confirm that only SUPER_ADMIN may approve requirements. Committee scoring and evidence review permissions remain unchanged.
 - [x] Prepare a detached version payload and validate position identity, source text, priorities and duplicates. Eleven focused tests passed locally.
@@ -88,11 +88,18 @@ On `af62841c1fa8805e39692cb57b2ff0a1d590abe4`, `python run_s07_regression.py` pa
 
 For a position, POST `/positions/{position_id}/requirements/extract` to obtain a draft. Review and edit only `position_requirements`, then POST the complete review body to `/positions/{position_id}/requirements/approve`. A 409 requires a fresh review. GET `/positions/{position_id}/requirements/latest` reads the most recent approval. Extraction does not persist a draft. Candidate matching reads the approved advert and criteria. Draft previews follow newer approvals until the first submitted match. Once the submitted inputs validate, the lock commits before the provider call and survives a provider outage. Missing evidence rolls back a staged lock. New matching artifacts record the approval ID, position ID and version.
 
-- [ ] Verify 20 router tests, 31 requirement integration tests and both suites (982 expected). Check two candidates, later advert edits, missing approvals, preview history and provider failures with the full project fixtures.
+- [x] Pass 20 matching router tests, 31 requirement tests and the 982-test regression. Both candidate and approval race scenarios passed.
+
+### S07B.9 AI traceability
+
+- [x] Record the run ID, configured provider and model, matching prompt version, approval reference and evidence source inside new candidate matching artifacts. Submitted matches reference the immutable application snapshot and capture time. Draft previews retain cited evidence only.
+- [x] Validate new traces against the run and original approval on retrieval. Check submitted snapshot time and locked version. Preserve legacy reports without inventing metadata.
+- [ ] Verify 10 matching integration tests and both suites (987 expected). Local verification used a minimal PostgreSQL fixture and mocked provider.
+- [ ] Extend traceability to committee drafts. Verify source matching artifact, evidence and review versions, original AI findings and human corrections. Keep private assessment data outside candidate responses.
+- [ ] Check historical review after changes to the candidate profile, advert and reviewer decisions. Maintain the prompt version registry when prompts change.
 
 ### Final checks
 
-- [ ] S07B.9 Link AI runs to evidence and requirement versions, provider, model, prompt version, raw findings and corrections.
 - [ ] S07B.10 Verify migration history, backups and regression evidence. Review the diff before merging into feature/langchain-ai-layer.
 
 All active committee members including the secretary score. All three roles can also verify evidence independently. Leave equal-score policy pending supervisor guidance. Keep the current frontend during S07B.
