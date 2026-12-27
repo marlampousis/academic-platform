@@ -14,7 +14,7 @@ On `6017c4d4c5f799ba2720464b55c58b183a32270f`, `python run_s07_regression.py` pa
 - [x] S07B.4 Add publication metadata and duplicate safeguards.
 - [x] S07B.5 Validate research and teaching records and handle overlapping experience.
 
-## S07B.6 Supporting documents
+## S07B.6 Supporting documents (complete)
 
 - [x] Inspect upload and attachment handling.
 - [x] Support active document types, CV compatibility, DOCX and failed upload cleanup.
@@ -45,8 +45,8 @@ On `6017c4d4c5f799ba2720464b55c58b183a32270f`, `python run_s07_regression.py` pa
 - [x] Record a quality issue. The only weakness was "Document verification for the listed research project has returned a conflicting status, indicating unresolved discrepancies that require human review." This describes disagreement about evidence. The synthetic record establishes no separate shortcoming.
 - [x] Clarify the assessment prompt and add fixture-specific checks for an empty weaknesses list, an uncertainty explanation and the project citation. Keep these checks separate from general production validation.
 - [x] Pass all four offline pilot unit tests and the 970-test regression at `6017c4d`.
-- [ ] Run `python s07b_disputed_pilot.py` and repeat with `--live` for one synthetic Gemini evaluation. Keep the model, timestamp and output with the regression evidence.
-- [ ] Review the revised assessment manually. Confirm the conflict remains unresolved, the candidate is not penalized for reviewer disagreement, and the draft neither invents evidence nor makes a hiring decision.
+- [x] Pass the revised offline example and live Gemini pilot at `cb298a2` on 27 December 2026 at 00:44:28 UTC. See [both responses and the manual review](S07B_Disputed_Evidence.md).
+- [x] Verify that project 31 remained disputed, the draft left resolution to humans, and missing dates and description were kept separate from weaknesses. No score, invented evidence or eligibility decision appeared.
 
 ## S07B.7 Immutable application snapshots
 
