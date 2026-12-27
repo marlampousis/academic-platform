@@ -2,6 +2,7 @@
 from sqlalchemy.orm import Session
 
 from app.ai.services.matching_citations import capture_citations
+from app.ai.services.matching_provenance import matching_provenance
 from app.ai.models import AIRun, AIArtifact, utc_now
 from app.ai.schemas.matching import (
     AcademicMatchingDraft,
@@ -83,6 +84,20 @@ def complete_matching_run(
                 "Matching run is missing or not writable"
             )
 
+        metadata = {}
+        if context is not None:
+            metadata["cited_evidence"] = capture_citations(context, draft, user_id)
+        if approval is not None:
+            if context is None or context.position != approval.position:
+                raise ValueError("Approved position does not match the matching input")
+            reference = dict(id=approval.approval_id, version=approval.version,
+                             position_id=approval.position.position_id)
+            metadata["requirement_approval"] = reference
+            metadata["matching_provenance"] = matching_provenance(
+                db, run=run, draft=draft, requirements=requirements, reference=reference,
+                source=metadata["cited_evidence"]["source"],
+            ).model_dump(mode="json")
+
         artifact = AIArtifact(
             run_id=run_id,
             owner_user_id=user_id,
@@ -91,13 +106,7 @@ def complete_matching_run(
             status="REVIEW_REQUIRED",
             version=1,
             payload_json={
-                **({"requirement_approval": {
-                    "id": approval.approval_id,
-                    "version": approval.version,
-                    "position_id": approval.position.position_id,
-                }} if approval is not None else {}),
-                **({"cited_evidence": capture_citations(context, draft, user_id)}
-                   if context is not None else {}),
+                **metadata,
                 "position_requirements": (
                     requirements.model_dump(mode="json")
                 ),
