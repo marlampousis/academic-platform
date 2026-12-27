@@ -58,9 +58,22 @@ class TestCommitteeInputs(unittest.TestCase):
         aid = complete_evaluation_draft_run(
             self.db, run_id=run, reviewer_id=self.reviewer, application_id=self.app,
             committee_assignment_id=self.assignment, draft=draft, validation_context=validation,
-            source_matching_artifact_id=context.matching_report.artifact_id, latency_ms=1)
+            source_matching_artifact_id=context.matching_report.artifact_id, latency_ms=1,
+            review_context=context)
         self.decide(self.reviewer, 1, "REJECTED")
         self.db.expunge_all()
+        from app.ai.services.committee_matching_access_service import authorize_committee_matching_access
+        from app.ai.services.evaluation_draft_retrieval_service import get_saved_evaluation_draft
+
+        access = authorize_committee_matching_access(
+            self.db, application_id=self.app, reviewer_id=self.reviewer, reviewer_role="REVIEWER")
+        original = get_saved_evaluation_draft(self.db, artifact_id=aid, access=access)
+        self.assertEqual(original.evaluation_draft, draft)
+        self.assertEqual(original.provenance.run_id, run)
+        self.assertEqual(original.provenance.source_run_id, context.matching_report.run_id)
+        self.assertEqual(original.provenance.model_name, "test-only")
+        self.assertEqual(original.provenance.feedback_event_ids,
+                         [event["event_id"] for event in context.review_history])
         saved = self.db.get(AIArtifact, aid).payload_json["verification_audit"]
         self.assertEqual(saved["review_versions"][0]["version"], 1)
         self.assertEqual(self.context().authorized.validation.verification["review_versions"][0]["version"], 2)
