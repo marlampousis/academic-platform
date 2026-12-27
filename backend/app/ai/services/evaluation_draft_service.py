@@ -161,6 +161,15 @@ Mandatory rules:
 23. Never claim that academic facts have been verified
     merely because an evidence record ID exists.
 
+24. Reviewer disagreement is not a candidate weakness.
+    For CONFLICTING evidence, identify the disputed document
+    and record in assessment, state the unresolved issue in
+    uncertainty and request human resolution. Keep missing
+    dates or details in missing_information. A disputed
+    document alone cannot establish a strength or weakness.
+    Leave weaknesses empty if there is no separate, supported
+    shortcoming. Preserve any independently supported findings.
+
 Required JSON schema:
 <output_schema>
 {json.dumps(output_schema, ensure_ascii=False)}
