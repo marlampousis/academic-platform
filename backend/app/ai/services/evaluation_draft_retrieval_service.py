@@ -1,3 +1,5 @@
+from app.ai.services.evaluation_provenance import EvaluationProvenance, verify_trace
+from app.ai.services.committee_review_history_service import list_committee_review_history
 
 from dataclasses import dataclass
 
@@ -37,6 +39,7 @@ class SavedEvaluationDraft:
     provider: str
     model_name: str
     evaluation_draft: AcademicEvaluationDraft
+    provenance: EvaluationProvenance | None = None
 
 
 def get_saved_evaluation_draft(
@@ -162,6 +165,17 @@ def get_saved_evaluation_draft(
             "Source matching artifact identity mismatch"
         )
 
+    provenance = None
+    if "evaluation_provenance" in payload:
+        try:
+            provenance = verify_trace(
+                payload["evaluation_provenance"], run=run, report=matching_report,
+                application_id=access.application_id, source_id=source_id,
+                history=list_committee_review_history(db, artifact_id=source_id),
+            )
+        except (ValueError, KeyError, TypeError) as exc:
+            raise EvaluationDraftInvalid("Invalid assessment provenance") from exc
+
     return SavedEvaluationDraft(
         artifact_id=artifact.id,
         run_id=run.id,
@@ -175,4 +189,5 @@ def get_saved_evaluation_draft(
         provider=run.provider,
         model_name=run.model_name,
         evaluation_draft=draft,
+        provenance=provenance,
     )
