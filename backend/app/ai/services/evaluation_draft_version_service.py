@@ -69,6 +69,7 @@ def reconstruct_reviewed_evaluation_draft(
             event.action != EDIT_ACTION
             or not isinstance(metadata, dict)
             or metadata.get("source") != EDIT_SOURCE
+            or type(metadata.get("schema_version")) is not int
             or metadata.get("schema_version") != 1
         ):
             raise EvaluationDraftHistoryError(
@@ -108,6 +109,13 @@ def reconstruct_reviewed_evaluation_draft(
             index
         ].model_dump(mode="json")
 
+        # JSON numbers and booleans can compare equal in Python. Require
+        # schema-valid snapshots before comparing the actual stored values.
+        try:
+            CriterionEvaluationDraft.model_validate(event.before_json, strict=True)
+        except (ValueError, TypeError) as exc:
+            raise EvaluationDraftHistoryError("Invalid previous criterion") from exc
+
         if event.before_json != before:
             raise EvaluationDraftHistoryError(
                 "Human edit does not match previous version"
@@ -115,7 +123,7 @@ def reconstruct_reviewed_evaluation_draft(
 
         try:
             after = CriterionEvaluationDraft.model_validate(
-                metadata["criterion"]
+                metadata["criterion"], strict=True
             )
         except (ValueError, KeyError, TypeError) as exc:
             raise EvaluationDraftHistoryError(
