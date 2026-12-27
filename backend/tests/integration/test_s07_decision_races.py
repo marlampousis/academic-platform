@@ -28,7 +28,9 @@ class TestDecisionRaces(unittest.TestCase):
     def decide(self, db, aid, decision="SELECTED"):
         try:
             result = router.update_final_decision(
-                self.cid, aid, EvaluationDecisionUpdate(decision=decision),
+                self.cid, aid, EvaluationDecisionUpdate(
+                    decision=decision, decision_reference="Minutes S07/2"
+                ),
                 db=db, current_admin=SimpleNamespace(id=self.fx["admin_id"]),
             )
             return result.decision
@@ -46,15 +48,18 @@ class TestDecisionRaces(unittest.TestCase):
     def assert_state(self, selected):
         with TestSessionLocal() as db:
             rows = db.execute(text("""
-                SELECT committee_application_id, decision, decided_by, decided_at
+                SELECT committee_application_id, decision, decided_by, decided_at,
+                       deciding_committee_id, decision_reference
                 FROM evaluation_results WHERE committee_application_id IN (:a, :b)
             """), {"a": self.first, "b": self.second}).all()
             self.assertEqual(len(rows), 2)
-            for aid, decision, actor, when in rows:
+            for aid, decision, actor, when, committee, reference in rows:
                 won = selected and aid == self.first
                 self.assertEqual(decision, "SELECTED" if won else "PENDING")
                 self.assertEqual(actor, self.fx["admin_id"] if won else None)
                 self.assertEqual(when is not None, won)
+                self.assertEqual(committee, self.cid if won else None)
+                self.assertEqual(reference, "Minutes S07/2" if won else None)
             recipients = db.execute(text("""
                 SELECT user_id FROM notifications WHERE user_id IN (:a, :b)
             """), {"a": self.fx["candidate_id"], "b": self.fx["other_id"]}).scalars().all()
@@ -95,3 +100,71 @@ class TestDecisionRaces(unittest.TestCase):
         with TestSessionLocal() as db:
             self.assertEqual(self.decide(db, self.first, "PENDING"), 422)
         self.assert_state(False)
+
+    def prepare_reports(self):
+        with TestSessionLocal() as db:
+            db.execute(text("""
+                UPDATE evaluation_reports SET status='SUBMITTED', submitted_at=now(),
+                    weighted_score=80 WHERE id=:rid
+            """), {"rid": self.fx["report_id"]})
+            rid = db.execute(text("""
+                INSERT INTO evaluation_reports (committee_application_id, reviewer_id,
+                    weighted_score, status, submitted_at, created_at, updated_at)
+                VALUES (:aid, :uid, 70, 'SUBMITTED', now(), now(), now()) RETURNING id
+            """), {"aid": self.second, "uid": self.fx["reviewer_id"]}).scalar_one()
+            db.commit()
+        self.addCleanup(self.remove_report, rid)
+
+    def remove_report(self, rid):
+        with TestSessionLocal() as db:
+            db.execute(text("DELETE FROM evaluation_reports WHERE id=:rid"), {"rid": rid})
+            db.commit()
+
+    def generate(self, db):
+        admin = SimpleNamespace(id=self.fx["admin_id"], email="synthetic@example.test")
+        rows = router.generate_ranking(self.cid, db=db, current_admin=admin)
+        return [(r.final_score, r.rank_position) for r in rows]
+
+    def assert_ranking_state(self, scores, count):
+        with TestSessionLocal() as db:
+            rows = db.execute(text("""
+                SELECT final_score, rank_position FROM evaluation_results
+                WHERE committee_application_id IN (:a,:b) ORDER BY rank_position
+            """), {"a": self.first, "b": self.second}).all()
+            self.assertEqual(rows, scores)
+            keys = db.execute(text("""
+                SELECT dedup_key FROM notifications WHERE user_id=:uid
+            """), {"uid": self.fx["admin_id"]}).scalars().all()
+            self.assertCountEqual(keys, [
+                f"ranking-complete:{self.fx['admin_id']}:{aid}"
+                for aid in (self.first, self.second)
+            ] if count else [])
+        self.assertEqual(self.email.call_count, count)
+
+    def test_simultaneous_ranking_retries_notify_once_per_assignment(self):
+        self.prepare_reports()
+        outcomes = run_contended_operations(
+            acquire_first_lock=lambda db: lock_ranking_position(db, self.cid),
+            first_operation=self.generate,
+            second_operation=self.generate,
+        )
+        expected = [(80, 1), (70, 2)]
+        self.assertEqual(outcomes, (expected, expected))
+        self.assert_ranking_state(expected, 2)
+
+    def test_second_notification_failure_rolls_back_first_and_ranking(self):
+        self.prepare_reports()
+        original = router.notify_evaluation_completed
+        def fail_second(**kwargs):
+            if notify.call_count == 2:
+                raise RuntimeError("second notice")
+            row = original(**kwargs)
+            kwargs["db"].flush()
+            return row
+
+        with TestSessionLocal() as db, patch.object(
+            router, "notify_evaluation_completed", side_effect=fail_second
+        ) as notify:
+            with self.assertRaisesRegex(RuntimeError, "second notice"):
+                self.generate(db)
+        self.assert_ranking_state([(89, 1), (88, 2)], 0)

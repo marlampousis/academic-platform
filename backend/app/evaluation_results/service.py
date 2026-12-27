@@ -123,6 +123,7 @@ def set_final_decision(
     final_comment: str | None,
     decided_by: int,
     *,
+    decision_reference: str,
     commit: bool = True,
 ) -> EvaluationResult:
     if result.decision != "PENDING":
@@ -167,6 +168,11 @@ def set_final_decision(
         if selected >= capacity:
             raise HTTPException(status_code=409, detail="No remaining vacancies")
 
+    reference = decision_reference.strip()
+    if not reference or len(reference) > 255 or "\x00" in reference:
+        raise HTTPException(status_code=422, detail="Invalid committee decision reference")
+    result.deciding_committee_id = assignment.committee_id
+    result.decision_reference = reference
     result.decision = decision
     result.final_comment = final_comment
     result.decided_by = decided_by
@@ -244,6 +250,8 @@ def validate_ranking_completeness(
 def generate_committee_ranking(
     db: Session,
     committee_id: int,
+    *,
+    commit: bool = True,
 ):
     lock_ranking_position(db, committee_id)
     assignments = (
@@ -329,8 +337,11 @@ def generate_committee_ranking(
         ):
             result.rank_position = index
 
-        # Persist the entire ranking together.
-        db.commit()
+        # The HTTP caller includes completion notifications in this transaction.
+        if commit:
+            db.commit()
+        else:
+            db.flush()
 
     except Exception:
         db.rollback()

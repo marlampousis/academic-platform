@@ -137,6 +137,7 @@ class TestS07Ranking(unittest.TestCase):
         admin = self.db.execute(text("""
             SELECT created_by FROM evaluation_committees WHERE id=:cid
         """), {"cid": self.cid}).scalar_one()
-        set_final_decision(self.db, result, "SELECTED", "Test decision", admin)
+        set_final_decision(self.db, result, "SELECTED", "Test decision", admin,
+                           decision_reference="Minutes S07/1")
         self.assert_blocked()
         self.assertEqual(self.stored(), [(Decimal("80.00"), 1, "SELECTED", admin)])

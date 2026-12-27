@@ -1,7 +1,7 @@
 """S08.1 local inventory. Run from backend. No application startup or seeders."""
 from s07b_preflight import ROOT, require, target
 
-HEAD = "f51ad20ce684"
+HEAD = "a27e164b850c"
 DATABASE = "academic_platform"
 TABLES = (
     "institutions", "departments", "academic_ranks", "employment_types",

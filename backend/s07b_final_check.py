@@ -15,7 +15,7 @@ from s07b_restore_check import restore, snapshot
 
 
 CHAIN = ("404545d3e09d", "72cbe81a9d04", "8d34e6c1a920", "a6c53720bfe1",
-         "b71e309ad264", "c92df64a710e", "d3e870ba426f", "e4a712bc5930", "f51ad20ce684")
+         "b71e309ad264", "c92df64a710e", "d3e870ba426f", "e4a712bc5930", "f51ad20ce684", "a27e164b850c")
 HEAD = CHAIN[-1]
 DEV = "academic_platform"
 TRIGGERS = {
@@ -99,7 +99,7 @@ def main():
     require(scripts.get_heads() == [HEAD], "Unexpected Alembic head")
     for previous, revision in zip(CHAIN, CHAIN[1:]):
         require(scripts.get_revision(revision).down_revision == previous, "Unexpected migration chain")
-    print("All eight S07B migrations form one chain")
+    print("All S07B and S07C migrations form one chain")
     jobs = []
     for label, file, name in (("development", ".env", DEV), ("test", ".env.test", TEST)):
         url = make_url(dotenv_values(ROOT / file)["DATABASE_URL"])

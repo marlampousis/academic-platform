@@ -20,6 +20,13 @@ class EvaluationResult(Base):
     __tablename__ = "evaluation_results"
 
     __table_args__ = (
+        CheckConstraint(
+            "(deciding_committee_id IS NULL AND decision_reference IS NULL) OR "
+            "(deciding_committee_id IS NOT NULL AND decision_reference IS NOT NULL "
+            "AND length(btrim(decision_reference)) > 0 AND decision <> 'PENDING' "
+            "AND decided_by IS NOT NULL AND decided_at IS NOT NULL)",
+            name="ck_result_committee_record",
+        ),
         UniqueConstraint(
             "committee_application_id",
             name="uq_evaluation_result_application",
@@ -80,6 +87,12 @@ class EvaluationResult(Base):
         nullable=True,
     )
 
+    deciding_committee_id = Column(
+        Integer, ForeignKey("evaluation_committees.id", ondelete="RESTRICT"), nullable=True
+    )
+    decision_reference = Column(String(255), nullable=True)
+
+    # Legacy column name. Identifies the recording administrator.
     decided_by = Column(
         Integer,
         ForeignKey(

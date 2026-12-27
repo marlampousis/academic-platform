@@ -66,49 +66,44 @@ def generate_ranking(
             detail="Evaluation committee not found",
         )
 
-    ranked_results = generate_committee_ranking(
-        db=db,
-        committee_id=committee_id,
-    )
-
-    if not ranked_results:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                "No applications with submitted "
-                "evaluation reports are available"
-            ),
+    pending_emails = []
+    try:
+        ranked_results = generate_committee_ranking(
+            db=db, committee_id=committee_id, commit=False,
         )
-
-    for assignment, result in ranked_results:
-        notify_evaluation_completed(
-            db=db,
-            user_id=current_admin.id,
-            application_id=assignment.application_id,
-        )
-
-        if current_admin.email:
-            subject, body = evaluation_completed_email(
-                assignment.application_id
+        if not ranked_results:
+            raise HTTPException(
+                status_code=400,
+                detail="No applications with submitted evaluation reports are available",
             )
 
-            send_email(
-                recipient=current_admin.email,
-                subject=subject,
-                body=body,
+        response = []
+        for assignment, result in ranked_results:
+            notice = notify_evaluation_completed(
+                db=db, user_id=current_admin.id,
+                application_id=assignment.application_id,
+                assignment_id=assignment.id, commit=False,
             )
+            if notice is not None and current_admin.email:
+                pending_emails.append((current_admin.email, assignment.application_id))
+            response.append(RankingItemRead(
+                committee_application_id=assignment.id,
+                application_id=assignment.application_id,
+                final_score=result.final_score,
+                rank_position=result.rank_position,
+                decision=result.decision,
+            ))
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
 
-    return [
-        RankingItemRead(
-            committee_application_id=assignment.id,
-            application_id=assignment.application_id,
-            final_score=result.final_score,
-            rank_position=result.rank_position,
-            decision=result.decision,
-        )
-        for assignment, result in ranked_results
-    ]
-    
+    for recipient, application_id in pending_emails:
+        subject, body = evaluation_completed_email(application_id)
+        send_email(recipient=recipient, subject=subject, body=body)
+    return response
+
+
 @router.get(
     "/{committee_id}/ranking",
     response_model=list[RankingItemRead],
@@ -243,6 +238,7 @@ def update_final_decision(
             decision=decision_data.decision,
             final_comment=decision_data.final_comment,
             decided_by=current_admin.id,
+            decision_reference=decision_data.decision_reference,
             commit=False,
         )
         application = get_application_by_id(db, assignment.application_id)

@@ -18,7 +18,9 @@ EvaluationDecision = Literal[
 
 
 class EvaluationDecisionUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     decision: EvaluationDecision
+    decision_reference: str = Field(min_length=1, max_length=255, pattern=r"\S")
 
     final_comment: str | None = Field(
         default=None,
@@ -33,7 +35,9 @@ class EvaluationResultRead(BaseModel):
     rank_position: int | None
     decision: EvaluationDecision
     final_comment: str | None
-    decided_by: int | None
+    deciding_committee_id: int | None = None
+    decision_reference: str | None = None
+    decided_by: int | None = Field(description="Recording administrator account")
     decided_at: datetime | None
     created_at: datetime
     updated_at: datetime

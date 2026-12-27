@@ -221,8 +221,20 @@ def notify_evaluation_completed(
     db: Session,
     user_id: int,
     application_id: int,
-) -> Notification:
+    *,
+    assignment_id: int | None = None,
+    commit: bool = True,
+) -> Notification | None:
+    # One completion notice per admin and assignment, even after a retry.
+    # Ranking callers still hold the position lock. The unique key is a backstop.
+    key = None
+    if assignment_id is not None:
+        key = f"ranking-complete:{user_id}:{assignment_id}"
+        if db.query(Notification.id).filter(Notification.dedup_key == key).first():
+            return None
     return create_notification(
+        dedup_key=key,
+        commit=commit,
         db=db,
         user_id=user_id,
         notification_type=NotificationType.EVALUATION_COMPLETED,
@@ -272,4 +284,4 @@ def notify_deadline_reminder(
             f"{days_remaining} day(s)."
         ),
         dedup_key=dedup_key,
-    )                
+    )
