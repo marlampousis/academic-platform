@@ -4,7 +4,7 @@
 
 ## Verified checkpoint
 
-On `bae5a1f0d1ef89cad60edc2b8bb27d736f72e58c`, `python run_s07_regression.py` passed 757 unit and 203 integration tests (960 total) with zero failures, errors or skips. SMTP was disabled. `academic_platform_test` matched head `e4a712bc5930`. Development reached `e4a712bc5930` at `d5e6f76`. All 11 positions were preserved and all 36 table counts matched.
+On `c6e06aa078648a21fc9c087f7b16a0fb078126ff`, `python run_s07_regression.py` passed 757 unit and 207 integration tests (964 total) with zero failures, errors or skips. SMTP was disabled. `academic_platform_test` matched head `e4a712bc5930`. Development reached `e4a712bc5930` at `d5e6f76`. All 11 positions were preserved and all 36 table counts matched.
 
 ## Completed work
 
@@ -39,8 +39,10 @@ On `bae5a1f0d1ef89cad60edc2b8bb27d736f72e58c`, `python run_s07_regression.py` pa
 - [x] Implement committee assessment summaries with frozen record IDs and document IDs. Include findings from all active assigned roles. Keep AI draft generation restricted to chairs and members under the existing access rules.
 - [x] Save the eligible membership IDs and latest review IDs and versions in the assessment audit. Only send the document-level summaries to the model.
 - [x] Pass four summary tests, three PostgreSQL committee input tests and all 934 regression tests.
-- [ ] Verify private review data stays out of the candidate matching path. Check treatment of disputed evidence in the AI evaluation pilot.
-- [ ] Rehearse any further schema changes and rerun regression.
+- [ ] Run all five tests in `test_s07b_committee_inputs.py`. The two new checks compare candidate matching prompts and saved reports before and after private findings, and verify denial of review history access.
+- [ ] Run `python run_s07_regression.py` with SMTP disabled. Expect 966 tests if discovery is unchanged. No new schema change.
+- [ ] Run `python s07b_disputed_pilot.py` from backend for the offline example. Run again with `--live` for one synthetic Gemini evaluation using the configured model. Live requests may incur charges. Keep model, timestamp, output and assessment with the regression evidence.
+- [ ] Inspect the live assessment. Project 31 has one disputed document (41). The draft must identify the conflict and leave resolution to the committee. It must not claim independent verification, treat the earlier match as proof, invent evidence, score, rank or decide eligibility. Structural validation alone cannot establish this.
 
 ## S07B.7 Immutable application snapshots
 
@@ -73,7 +75,7 @@ On `bae5a1f0d1ef89cad60edc2b8bb27d736f72e58c`, `python run_s07_regression.py` pa
 - [x] Add SUPER_ADMIN extraction, approval and latest-version routes. Approval compares the submitted source and expected version under a position lock. A temporary PostgreSQL run with mocked auth and extraction passed eight tests. Two simultaneous writes returned 201 and 409.
 - [x] Verify all eight approval API tests and both regression suites (960 passed).
 - [x] Add an independent-session approval race test and an exact-version reader for the original advert and criteria. Eleven storage and concurrency tests passed with a minimal PostgreSQL fixture.
-- [ ] Verify all 19 requirement integration tests and both suites (964 expected).
+- [x] Verify all 19 requirement integration tests and both suites (964 passed).
 - [ ] Decide when the version becomes fixed for a position and enforce that rule across matching and later approvals.
 
 For a position, POST `/positions/{position_id}/requirements/extract` to obtain a draft. Review and edit only `position_requirements`, then POST the complete review body to `/positions/{position_id}/requirements/approve`. A 409 requires a fresh review. GET `/positions/{position_id}/requirements/latest` reads the most recent approval. Extraction does not persist a draft. Matching still uses the previous workflow.
