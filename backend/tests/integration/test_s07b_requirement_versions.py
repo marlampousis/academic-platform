@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from db_setup import isolated_test_session
 from evaluation_concurrency_fixture import evaluation_concurrency_fixture
 from app.academic_positions.requirement_versions import PositionRequirementVersion
+from app.ai.services.approved_requirements import ApprovalUnavailable, load_approved_requirements
 from app.ai.services.position_context_service import get_position_context
 from app.ai.services.requirement_version import prepare_requirement_version
 
@@ -85,3 +86,28 @@ class TestRequirementVersions(unittest.TestCase):
         self.db.refresh(row)
         self.assertEqual(row.version, 1)
         self.assertEqual(row.payload, self.payload)
+
+    def test_selected_version_survives_later_approval_and_advert_change(self):
+        first = self.insert()
+        self.payload["position_requirements"]["requirements"][0]["priority"] = "DESIRABLE"
+        self.insert(version=2)
+        self.db.execute(text("UPDATE academic_positions SET description='Edited' WHERE id=:pid"),
+                        {"pid": self.pid})
+        self.db.expire_all()
+        saved = load_approved_requirements(self.db, position_id=self.pid, version=1)
+        self.assertEqual(saved.approval_id, first.id)
+        self.assertEqual(saved.position.description, self.payload["source"]["description"])
+        self.assertEqual(saved.requirements.requirements[0].priority, "REQUIRED")
+        newer = load_approved_requirements(self.db, position_id=self.pid, version=2)
+        self.assertEqual(newer.requirements.requirements[0].priority, "DESIRABLE")
+
+    def test_missing_approval_does_not_fall_back(self):
+        self.insert()
+        with self.assertRaises(ApprovalUnavailable):
+            load_approved_requirements(self.db, position_id=self.pid, version=2)
+
+    def test_invalid_stored_quote_stops_matching_input(self):
+        self.payload["position_requirements"]["requirements"][0]["source_excerpt"] = "Invented"
+        self.insert()
+        with self.assertRaises(ApprovalUnavailable):
+            load_approved_requirements(self.db, position_id=self.pid, version=1)
