@@ -4,7 +4,7 @@
 
 ## Verified checkpoint
 
-On `c6e06aa078648a21fc9c087f7b16a0fb078126ff`, `python run_s07_regression.py` passed 757 unit and 207 integration tests (964 total) with zero failures, errors or skips. SMTP was disabled. `academic_platform_test` matched head `e4a712bc5930`. Development reached `e4a712bc5930` at `d5e6f76`. All 11 positions were preserved and all 36 table counts matched.
+On `93da128ff525d6cfd9c19403f5d31e8e5791ca79`, `python run_s07_regression.py` passed 757 unit and 209 integration tests (966 total) with zero failures, errors or skips. SMTP was disabled. `academic_platform_test` matched head `e4a712bc5930`. Development reached `e4a712bc5930` at `d5e6f76`. All 11 positions were preserved and all 36 table counts matched.
 
 ## Completed work
 
@@ -39,8 +39,8 @@ On `c6e06aa078648a21fc9c087f7b16a0fb078126ff`, `python run_s07_regression.py` pa
 - [x] Implement committee assessment summaries with frozen record IDs and document IDs. Include findings from all active assigned roles. Keep AI draft generation restricted to chairs and members under the existing access rules.
 - [x] Save the eligible membership IDs and latest review IDs and versions in the assessment audit. Only send the document-level summaries to the model.
 - [x] Pass four summary tests, three PostgreSQL committee input tests and all 934 regression tests.
-- [ ] Run all five tests in `test_s07b_committee_inputs.py`. The two new checks compare candidate matching prompts and saved reports before and after private findings, and verify denial of review history access.
-- [ ] Run `python run_s07_regression.py` with SMTP disabled. Expect 966 tests if discovery is unchanged. No new schema change.
+- [x] Pass all five tests in `test_s07b_committee_inputs.py`. The two new checks compare candidate matching prompts and saved reports before and after private findings, and verify denial of review history access.
+- [x] Pass all 966 tests with `python run_s07_regression.py` and SMTP disabled. No new schema change.
 - [ ] Run `python s07b_disputed_pilot.py` from backend for the offline example. Run again with `--live` for one synthetic Gemini evaluation using the configured model. Live requests may incur charges. Keep model, timestamp, output and assessment with the regression evidence.
 - [ ] Inspect the live assessment. Project 31 has one disputed document (41). The draft must identify the conflict and leave resolution to the committee. It must not claim independent verification, treat the earlier match as proof, invent evidence, score, rank or decide eligibility. Structural validation alone cannot establish this.
 
