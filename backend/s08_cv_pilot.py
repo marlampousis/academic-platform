@@ -49,9 +49,11 @@ def run_live(case, source, expected):
     print("Record counts | expected | extracted")
     for group in GROUPS:
         print(group, len(expected[group]), len(getattr(result, group)))
-    from s08_cv_compare import compare
+    from s08_cv_compare import compare, teaching_summary
     print(json.dumps(compare(case, source, expected, result.model_dump(mode="json")),
                      indent=2, ensure_ascii=False))
+    print("Teaching | expected", teaching_summary(expected["teaching_experience"]))
+    print("Teaching | extracted", teaching_summary(result.model_dump(mode="json")["teaching_experience"]))
     print("Review translations, inferred fields and excerpt relevance manually. No records saved.")
 
 

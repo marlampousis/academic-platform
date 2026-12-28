@@ -32,3 +32,20 @@ class TestComparison(unittest.TestCase):
     def test_equal_counts_wrong_title(self):
         self.actual["research_projects"][0]["title"] = "Other"
         self.assertEqual(self.score()["paired"], 0)
+
+
+class TestTeachingYears(unittest.TestCase):
+    def summary(self, *values):
+        from s08_cv_compare import teaching_summary
+        return teaching_summary([{"academic_year": v} for v in values])
+
+    def test_same_year(self):
+        self.assertEqual(self.summary("2024-2025", "2024 / 2025", "2024–2025"),
+                         dict(records=3, distinct_years=1, years=["2024-2025"], unresolved=0))
+
+    def test_two_years(self):
+        self.assertEqual(self.summary("2023-2024", "2024-2025")["distinct_years"], 2)
+
+    def test_unresolved(self):
+        result = self.summary(None, "2024", "2024-2026", "2024-25")
+        self.assertEqual((result["distinct_years"], result["unresolved"]), (0, 4))

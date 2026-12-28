@@ -60,3 +60,20 @@ def compare(case, source, expected, actual):
             ("degrees", "publications", "teaching_experience", "research_projects")),
             "extracted": count, "matched_fields": matched, "reference_fields": total,
             "paired_with_exact_excerpt": exact, "review": notes}
+
+
+def teaching_summary(records):
+    """Diagnostic only. Preserve the baseline field score and flag uncertain dates."""
+    import re
+
+    years = set()
+    unresolved = 0
+    for row in records:
+        match = re.fullmatch(r"([0-9]{4})\s*[-–—/]\s*([0-9]{4})",
+                             (row.get("academic_year") or "").strip())
+        if not match or int(match[2]) != int(match[1]) + 1:
+            unresolved += 1
+            continue
+        years.add(f"{match[1]}-{match[2]}")
+    return {"records": len(records), "years": sorted(years),
+            "distinct_years": len(years), "unresolved": unresolved}
