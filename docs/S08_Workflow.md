@@ -72,3 +72,9 @@ Run `python s08_replay_baseline.py "$HOME\Downloads\S08_CV_Pilot_v2.zip" "$HOME\
 
 - [ ] Verify on the isolated API that a candidate can correct or reject a suggestion while retaining original output and that no academic rows change before explicit approval. Test duplicate prevention and repeat approval.
 - [ ] Test explicit degree status, missing information and footer filtering separately from the baseline. Retain the original references and scoring method.
+
+### S08.3.9 candidate approval
+
+- [x] Local baseline replay at 5e5c68c matched 306/316 fields with 68 paired records and exact excerpts.
+- [ ] Run test_s08_candidate_review.py on academic_platform_test. Check that the rejected degree stays absent, only the corrected publication is approved, original year remains intact and duplicate or repeat approval cannot partially save.
+- [ ] Verify the candidate UI separately. The API accepts JSON booleans only for confirm. Profile biography is outside the four record collections and needs separate review.
