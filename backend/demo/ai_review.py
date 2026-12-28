@@ -404,6 +404,12 @@ def candidate_ai_review_page(api_request, display_api_error):
 
 
     st.divider()
+    if payload.get("issues"):
+        st.markdown("### Checks on the original extraction")
+        st.caption("Check these against the CV. Field indexes start at zero. Saved changes appear below.")
+        st.table([{"Field": issue["field_path"], "Issue": issue["issue_type"],
+                   "Details": issue["explanation"]} for issue in payload["issues"]])
+
     st.markdown("### Saved review decisions")
     if status != "APPROVED":
         st.caption("Approval uses saved decisions only.")

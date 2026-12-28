@@ -2,6 +2,7 @@ from copy import deepcopy
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.ai.services.review_flags import DOI_PREFIX, doi_key
 from app.ai.models import AIArtifact, AIReviewEvent
 from app.ai.schemas.approval import ExtractionApprovalRequest
 from app.ai.services.review_service import RECORD_MODELS
@@ -169,9 +170,8 @@ def approve_extraction(
                 (collection, model_class, data)
             )
 
-    # Reject obvious duplicate records, including repeated suggestions
-    # in the same extraction. More sophisticated identity matching
-    # (DOI normalization, identifiers) can follow later.
+    # Recheck corrected values before staging inserts.
+    publication_titles = {}
     seen = set()
 
     for collection, model_class, data in pending_records:
@@ -183,14 +183,12 @@ def approve_extraction(
                 data.get("end_year"),
             )
         elif collection == "publications":
-            identity = (
-                data.get("doi").strip().lower()
-                if data.get("doi")
-                else (
-                    str(data.get("title", "")).strip().lower(),
-                    data.get("publication_year"),
-                )
-            )
+            doi = doi_key(data.get("doi"))
+            title_year = (data["title"].strip().lower(), data.get("publication_year"))
+            if title_year in publication_titles and (not doi or not publication_titles[title_year]):
+                raise ApprovalConflict("Duplicate record in extraction: publications")
+            publication_titles[title_year] = doi
+            identity = doi or title_year
         elif collection == "research_projects":
             identity = (
                 data.get("title"),
@@ -226,22 +224,14 @@ def approve_extraction(
             )
 
         elif collection == "publications":
-            if data.get("doi"):
-                existing_query = existing_query.filter(
-                    model_class.doi.ilike(data["doi"].strip())
-                )
-            else:
-                normalized_title = (
-                    data.get("title") or ""
-                ).strip().casefold()
-
-                existing_query = existing_query.filter(
-                    func.lower(
-                        func.trim(model_class.title)
-                    ) == normalized_title,
-                    model_class.publication_year
-                    == data.get("publication_year"),
-                )
+            stored_doi = func.regexp_replace(
+                func.lower(func.trim(func.coalesce(model_class.doi, ""))), DOI_PREFIX, ""
+            )
+            same_work = ((func.lower(func.trim(model_class.title)) == title_year[0])
+                         & (model_class.publication_year == title_year[1]))
+            if doi:
+                same_work = (stored_doi == doi) | ((stored_doi == "") & same_work)
+            existing_query = existing_query.filter(same_work)
 
         elif collection == "research_projects":
             existing_query = existing_query.filter_by(

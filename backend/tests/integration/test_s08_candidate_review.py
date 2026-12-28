@@ -79,3 +79,16 @@ class TestCandidateReview(unittest.TestCase):
             self.review("ACCEPT")
             self.approve(True, 409)
             self.check_state([2024], 0, 2)
+
+    def test_doi_url_blocks_duplicate_without_partial_writes(self):
+        with isolated_api_client() as (client, db):
+            self.prepare(client, db)
+            artifact = db.get(AIArtifact, self.aid)
+            publication = dict(artifact.payload_json["publications"][0], doi="10.1234/abc_1")
+            artifact.payload_json = dict(artifact.payload_json, publications=[publication])
+            db.add(Publication(profile_id=self.pid, title="Alternate citation",
+                               doi="https://doi.org/10.1234/ABC_1", publication_year=2024))
+            db.flush()
+            self.review("ACCEPT")
+            self.approve(True, 409)
+            self.check_state([2024], 0, 2)
