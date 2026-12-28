@@ -107,3 +107,27 @@ class TestCandidacyReview(unittest.TestCase):
         notes = self.score("R04_EN", [row])["review"]
         self.assertTrue(any("end year" in n for n in notes))
         self.assertFalse(any("R04" in n for n in self.score("R01_EN", [row])["review"]))
+
+
+class TestFinalCases(unittest.TestCase):
+    def score(self, case, **fields):
+        expected = dict(specialization="Banking", degrees=[], publications=[],
+                        teaching_experience=[], research_projects=[])
+        return compare(case, "CV", expected, {**expected, **fields})["review"]
+
+    def test_alternate_citations(self):
+        for count in (0, 1, 2):
+            rows = [{"title": "Article"}] * count
+            notes = self.score("R05_EN", publications=rows)
+            self.assertEqual(any("R05:" in n for n in notes), count != 1)
+
+    def test_absence_is_not_zero(self):
+        notes = self.score("R06_EL", publications=[dict(title="A", publication_year=2023)],
+                           teaching_experience=[dict(course_title="B", hours_per_week=0)],
+                           research_projects=[dict(title="C")])
+        self.assertEqual(sum("R06:" in n for n in notes), 3)
+
+    def test_null_values_are_valid(self):
+        notes = self.score("R06_EN", publications=[dict(title="A", publication_year=None)],
+                           teaching_experience=[dict(course_title="B", hours_per_week=None)])
+        self.assertFalse(any("R06:" in n for n in notes))

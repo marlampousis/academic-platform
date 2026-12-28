@@ -75,6 +75,17 @@ def compare(case, source, expected, actual):
                          "The CV supplies no doctoral institution or award.")
             if degree.get("end_year") is not None:
                 notes.append("R04: no doctoral end year is supplied. Check the extra record.")
+    if case in ("R05_EN", "R05_EL") and len(actual["publications"]) != 1:
+        notes.append("R05: two citations describe one work. Review publication count.")
+    if case in ("R06_EN", "R06_EL"):
+        for record in actual["publications"]:
+            if record.get("publication_year") is not None:
+                notes.append("R06: publication year is absent from the source.")
+        for record in actual["teaching_experience"]:
+            if record.get("hours_per_week") is not None:
+                notes.append("R06: weekly hours are absent from the source.")
+        if actual["research_projects"]:
+            notes.append("R06: no research project is listed.")
     for area in (actual.get("research_areas") or "").split(","):
         if area.strip() and norm(area) not in norm(source):
             notes.append(f"Check research area against source: {area.strip()}")
