@@ -240,6 +240,33 @@ def candidate_ai_review_page(api_request, display_api_error):
 
 
     st.divider()
+    st.markdown("### Saved review decisions")
+    st.caption("Save changes in the form below first. Approval uses only saved decisions.")
+    rows = []
+    synthetic = False
+    for collection, heading in COLLECTIONS.items():
+        for index, record in enumerate(payload.get(collection, [])):
+            review = payload.get("_candidate_reviews", {}).get(f"{collection}:{index}", {})
+            decision = review.get("decision", "NOT_REVIEWED")
+            synthetic |= any(e.get("source_id") == "s08-c08-review-v1"
+                             for e in record.get("evidence", []))
+            original = {k: v for k, v in record.items() if k != "evidence" and v is not None}
+            result = {"ACCEPT": "Unchanged", "REJECT": "Excluded"}.get(decision, "Pending")
+            if decision == "EDIT":
+                result = json.dumps({**original, **review["corrected_data"]}, ensure_ascii=False)
+            rows.append({"Record": f"{heading} #{index + 1}", "Decision": decision,
+                         "Original": json.dumps(original, ensure_ascii=False),
+                         "Review result": result})
+    if synthetic:
+        st.info("Synthetic C08 exercise with deliberate errors. No live AI call.")
+    if rows:
+        st.table(rows)
+    st.markdown("#### Profile suggestions")
+    st.caption("Review these separately. Approval does not update profile text. "
+               "Correct your biography manually in your profile and check research areas against the CV.")
+    for field in ("biography", "research_areas"):
+        st.text(f"{field.replace('_', ' ').capitalize()}: {payload.get(field) or 'No suggestion'}")
+
     st.markdown("### Final Approval")
 
     if status == "APPROVED":

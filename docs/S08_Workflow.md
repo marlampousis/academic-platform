@@ -70,11 +70,21 @@ At 97eae71, 48 focused tests passed. R05 returned one publication per language. 
 
 Run `python s08_replay_baseline.py "$HOME\Downloads\S08_CV_Pilot_v2.zip" "$HOME\Downloads\S08_Baseline_v1.zip"` in backend. Keep the two ZIP files outside Git. Results use gemini-3.5-flash-lite, one run per PDF. 68 paired records had exact excerpts. EN 158/158, EL 148/158, total 306/316 selected fields. All ten mismatches involved abbreviated degree titles. Biography and research areas are outside that metric. Six pairs with differing title conventions cannot establish language superiority.
 
-- [ ] Verify on the isolated API that a candidate can correct or reject a suggestion while retaining original output and that no academic rows change before explicit approval. Test duplicate prevention and repeat approval.
+- [x] Verify in isolated API integration tests that a candidate can correct or reject a suggestion while retaining original output and that no academic rows change before explicit approval. Test duplicate prevention and repeat approval.
 - [ ] Test explicit degree status, missing information and footer filtering separately from the baseline. Retain the original references and scoring method.
 
 ### S08.3.9 candidate approval
 
 - [x] Local baseline replay at 5e5c68c matched 306/316 fields with 68 paired records and exact excerpts.
-- [ ] Run test_s08_candidate_review.py on academic_platform_test. Check that the rejected degree stays absent, only the corrected publication is approved, original year remains intact and duplicate or repeat approval cannot partially save.
+- [x] At c827007 both candidate review integration tests and eight approval checks passed on academic_platform_test at a27e164b850c. Full suite 827 + 237 = 1,064 passed, zero skips, email disabled. Check that the rejected degree stays absent, only the corrected publication is approved, original year remains intact and duplicate or repeat approval cannot partially save.
 - [ ] Verify the candidate UI separately. The API accepts JSON booleans only for confirm. Profile biography is outside the four record collections and needs separate review.
+
+### S08.3 Phase A · C08 manual exercise
+
+Keep C01 submission 7719 and C04 blocked draft 7720 intact. Restart the isolated API and UI with email disabled. Run `python s08_review_demo.py` from backend to check the empty C08 record collections. With `--create` this adds a synthetic run, extraction and excerpts in academic_platform_s08. Repeating returns the existing ID. Exclude this scripted case from model metrics.
+
+- [ ] Sign in as thesis.c08@example.org. Load the printed artifact ID in AI CV Review. Reject the unsupported PhD, edit the publication year to 2024 and accept the Greek teaching record. Save decisions and reload. Capture the saved summary and disabled approval button. Run the read-only check again and confirm zero records.
+- [ ] Treat the test disclaimer and inferred research area as unsuitable for the profile. Profile correction is manual and outside credential approval.
+- [ ] After checking the saved decisions, explicitly confirm and approve once. Capture created IDs and check for one publication, one teaching record, no degree and no project. This changes the initially sparse demo profile.
+- [ ] Phase B covers degree completion, unsupported areas, footer filtering, bilingual degree names, missing information and duplicates.
+- [ ] Phase C repeats the same 12 PDFs with unchanged scoring. Compare field and excerpt counts, document limitations and chart the differences.
