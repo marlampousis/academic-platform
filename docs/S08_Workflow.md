@@ -57,9 +57,18 @@ C01, C04, C07 and C08 passed the original offline check at 466afbb. Keep the ori
 - [x] R02 at c9b34af with gemini-3.5-flash-lite, 2026-12-28 18:58 UTC. Both runs paired 7/7 with seven exact excerpts and two courses in 2024-2025. EN 32/32, EL 30/32. Both Greek degree titles shortened while the subject remained in field_of_study. The Greek biography contained the test disclaimer. The 32 selected fields exclude biography. This tests extraction and year counting only.
 - [x] R03 at b2490d5 with gemini-3.5-flash-lite, 2026-12-28 19:04 UTC. Both runs reported Bay Research Fund with null amount and currency, 7/7 paired records and seven exact excerpts. EN 32/32, EL 30/32. Greek titles abbreviated again and the disclaimer appeared in the Greek biography. Both issues lists were empty.
 - [x] R04 at c37d87b, gemini-3.5-flash-lite, 2026-12-28 19:14 UTC. Both biographies preserved ongoing doctoral study since 2024. Only the MSc appeared in degrees. Each paired 4/4 with four exact excerpts. EN 19/19, EL 18/19 due to the abbreviated MSc title. EL flagged the unknown doctoral institution. EN reported a formatting issue for the correct EUR 70,000 amount. The pilot reminder is separate from model issues. Qualification matching remains untested here.
-- [ ] R05_EN and R05_EL. The alternative citation describes one publication. Count once.
-- [ ] R06_EN and R06_EL. Publication year and weekly teaching hours are unknown. No research project is listed. Keep nulls and review any unsupported value.
-- [ ] Compare titles, dates, roles, budgets, missing fields, duplicates and exact excerpts against source and reference.json. Record model and time. Report record omissions and inventions separately. Compare the same person across languages. These paired cases are a small pilot.
+- [x] R05_EN and R05_EL. The alternative citation describes one publication. Count once.
+- [x] R06_EN and R06_EL. Publication year and weekly teaching hours are unknown. No research project is listed. Keep nulls and review any unsupported value.
+- [x] Compare titles, dates, roles, budgets, missing fields, duplicates and exact excerpts against source and reference.json. Record model and time. Report record omissions and inventions separately. Compare the same person across languages. These paired cases are a small pilot.
 - [ ] Test candidate review, correction, explicit approval and duplicate handling through the application separately.
 
 Comparison matches unique degree types or record titles within these fixtures. It ignores case, whitespace and Unicode composition, compares numeric budgets and includes reference nulls. Ambiguous pairs earn no fields. An exact excerpt establishes text presence only. Research area warnings use literal phrase matching. Manually check paraphrases, extra claims and translations.
+
+### Baseline replay, 28 December 2026
+
+At 97eae71, 48 focused tests passed. R05 returned one publication per language. R06 kept missing years and hours null and returned no project. Both Greek biographies copied the footer, also observed in R02 and R03. Original R05 and R06 terminal capture showed UTF-8 bytes interpreted as CP437. The replay archive reverses that conversion.
+
+Run `python s08_replay_baseline.py "$HOME\Downloads\S08_CV_Pilot_v2.zip" "$HOME\Downloads\S08_Baseline_v1.zip"` in backend. Keep the two ZIP files outside Git. Results use gemini-3.5-flash-lite, one run per PDF. 68 paired records had exact excerpts. EN 158/158, EL 148/158, total 306/316 selected fields. All ten mismatches involved abbreviated degree titles. Biography and research areas are outside that metric. Six pairs with differing title conventions cannot establish language superiority.
+
+- [ ] Verify on the isolated API that a candidate can correct or reject a suggestion while retaining original output and that no academic rows change before explicit approval. Test duplicate prevention and repeat approval.
+- [ ] Test explicit degree status, missing information and footer filtering separately from the baseline. Retain the original references and scoring method.
