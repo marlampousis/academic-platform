@@ -1,7 +1,5 @@
-import json
 import streamlit as st
 import requests
-from copy import deepcopy
 
 COLLECTIONS = {
     "degrees": "Degrees",
@@ -16,6 +14,89 @@ DECISIONS = [
     "EDIT",
     "REJECT",
 ]
+
+
+def label(field):
+    return {"doi": "DOI", "orcid_work_id": "ORCID work ID", "openalex_id": "OpenAlex ID",
+            "website_url": "Website URL"}.get(field, field.replace("_", " ").capitalize())
+
+
+def describe(values):
+    return " · ".join(f"{label(k)}: {v if v is not None else 'Removed'}"
+                      for k, v in values.items())
+
+
+def correction(field, raw):
+    value = raw.strip()
+    if not value:
+        return None
+    if field in ("publication_year", "start_year", "end_year", "hours_per_week"):
+        low, high = (0, 80) if field == "hours_per_week" else (1900, 2100)
+        if not value.isdecimal() or len(value) > 4 or not low <= int(value) <= high:
+            raise ValueError(f"{label(field)} must be a whole number from {low} to {high}.")
+        return int(value)
+    return value
+
+
+def review_inputs(payload, loaded_id, version):
+    saved_reviews = payload.get("_candidate_reviews", {})
+    pending = []
+    invalid = False
+    for collection, heading in COLLECTIONS.items():
+        for index, record in enumerate(payload.get(collection, [])):
+            key = f"{collection}:{index}"
+            prefix = f"{loaded_id}_{version}_{key}"
+            saved = saved_reviews.get(key, {})
+            current = saved.get("decision", "NOT_REVIEWED")
+            with st.expander(f"{heading} #{index + 1}", expanded=current == "NOT_REVIEWED"):
+                for source in record.get("evidence", []):
+                    st.caption("CV excerpt")
+                    st.text(source["excerpt"])
+                fields = {k: v for k, v in record.items() if k != "evidence"}
+                st.caption("Original suggestion")
+                st.text(describe({k: v for k, v in fields.items() if v is not None}))
+                options = DECISIONS if current == "NOT_REVIEWED" else DECISIONS[1:]
+                decision = st.selectbox("Review decision", options=options,
+                                        index=options.index(current), key=f"decision_{prefix}")
+                changes = {}
+                if decision == "EDIT":
+                    st.caption("Change only the fields that need correction. Clear an optional value to remove it.")
+                    for field, original in fields.items():
+                        initial = (saved.get("corrected_data") or {}).get(field, original)
+                        widget = st.text_area if field in ("description", "abstract") else st.text_input
+                        raw = widget(label(field), value="" if initial is None else str(initial),
+                                     key=f"edit_{prefix}_{field}",
+                                     help="YYYY-MM-DD" if field.endswith("_date") else None)
+                        if raw == ("" if original is None else str(original)):
+                            continue
+                        try:
+                            value = correction(field, raw)
+                            if value is None and (field in ("title", "degree_type", "course_title")
+                                    or (collection == "degrees" and field == "institution_name")):
+                                raise ValueError(f"{label(field)} is required.")
+                        except ValueError as exc:
+                            st.error(str(exc))
+                            invalid = True
+                            continue
+                        if value != original:
+                            changes[field] = value
+                            st.text(f"{label(field)}: {original if original is not None else 'Missing'}"
+                                    f" → {value if value is not None else 'Removed'}")
+                    if not changes:
+                        st.info("Change a field or choose ACCEPT to keep the original.")
+                        invalid = True
+                if decision == "NOT_REVIEWED":
+                    continue
+                comment = st.text_input("Review comment (optional)", max_chars=2000,
+                                        key=f"comment_{prefix}").strip()
+                if decision == current and changes == (saved.get("corrected_data") or {}) and not comment:
+                    continue
+                item = dict(collection=collection, record_index=index, decision=decision,
+                            comment=comment or None)
+                if decision == "EDIT":
+                    item["corrected_data"] = changes
+                pending.append(item)
+    return pending, invalid
 
 
 def candidate_ai_review_page(api_request, display_api_error):
@@ -241,7 +322,8 @@ def candidate_ai_review_page(api_request, display_api_error):
 
     st.divider()
     st.markdown("### Saved review decisions")
-    st.caption("Save changes in the form below first. Approval uses only saved decisions.")
+    if status != "APPROVED":
+        st.caption("Approval uses saved decisions only.")
     rows = []
     synthetic = False
     for collection, heading in COLLECTIONS.items():
@@ -253,9 +335,9 @@ def candidate_ai_review_page(api_request, display_api_error):
             original = {k: v for k, v in record.items() if k != "evidence" and v is not None}
             result = {"ACCEPT": "Unchanged", "REJECT": "Excluded"}.get(decision, "Pending")
             if decision == "EDIT":
-                result = json.dumps({**original, **review["corrected_data"]}, ensure_ascii=False)
+                result = describe(review["corrected_data"])
             rows.append({"Record": f"{heading} #{index + 1}", "Decision": decision,
-                         "Original": json.dumps(original, ensure_ascii=False),
+                         "Original": describe(original),
                          "Review result": result})
     if synthetic:
         st.info("Synthetic C08 exercise with deliberate errors. No live AI call.")
@@ -266,6 +348,16 @@ def candidate_ai_review_page(api_request, display_api_error):
                "Correct your biography manually in your profile and check research areas against the CV.")
     for field in ("biography", "research_areas"):
         st.text(f"{field.replace('_', ' ').capitalize()}: {payload.get(field) or 'No suggestion'}")
+
+    dirty = False
+    if status in ("REVIEW_REQUIRED", "IN_REVIEW"):
+        st.markdown("### Review credentials")
+        pending, invalid = review_inputs(payload, loaded_id, version)
+        dirty = bool(pending) or invalid
+        if st.button("Save review decisions", type="primary", disabled=invalid or not pending,
+                     key=f"save_{loaded_id}_{version}"):
+            save_reviews(api_request, display_api_error, loaded_id, version, pending)
+            return
 
     st.markdown("### Final Approval")
 
@@ -293,7 +385,11 @@ def candidate_ai_review_page(api_request, display_api_error):
             not in ("ACCEPT", "EDIT", "REJECT")
         ]
 
-        if missing_reviews:
+        if dirty:
+            st.warning("Save your changes before final approval.")
+        elif not all_records:
+            st.info("There are no credentials to approve.")
+        elif missing_reviews:
             st.warning(
                 f"{len(missing_reviews)} records still require "
                 "a review decision before final approval."
@@ -362,154 +458,9 @@ def candidate_ai_review_page(api_request, display_api_error):
         st.warning("This extraction is no longer editable.")
         return
 
-    saved_reviews = payload.get("_candidate_reviews", {})
 
-    with st.form(f"ai_review_form_{loaded_id}_{version}"):
-        selected_reviews = []
 
-        for collection, heading in COLLECTIONS.items():
-            records = payload.get(collection, [])
-            st.markdown(f"### {heading}")
-
-            if not records:
-                st.caption("No records extracted.")
-                continue
-
-            for index, record in enumerate(records):
-                key = f"{collection}:{index}"
-                saved = saved_reviews.get(key, {})
-
-                with st.expander(
-                    f"{heading} #{index + 1}",
-                    expanded=False,
-                ):
-                    current_decision = saved.get(
-                        "decision", "NOT_REVIEWED"
-                    )
-
-                    # Preserve the original AI extraction.
-                    original_record = deepcopy(record)
-                    reviewed_record = deepcopy(record)
-
-                    # Show saved candidate corrections.
-                    if current_decision == "EDIT":
-                        reviewed_record.update(
-                            saved.get("corrected_data") or {}
-                        )
-
-                        st.success(
-                            "Candidate correction saved."
-                        )
-
-                        st.markdown(
-                            "**Corrected record (reviewed draft)**"
-                        )
-                        st.json(reviewed_record)
-
-                        st.markdown(
-                            "**Original AI extraction**"
-                        )
-                        st.json(original_record)
-
-                    elif current_decision == "ACCEPT":
-                        st.success("AI extraction accepted.")
-                        st.json(original_record)
-
-                    elif current_decision == "REJECT":
-                        st.warning(
-                            "Record rejected by the candidate."
-                        )
-                        st.json(original_record)
-
-                    else:
-                        st.info(
-                            "This record has not been reviewed yet."
-                        )
-                        st.json(original_record)
-
-                    # Controls must be outside the decision branches.
-                    decision = st.selectbox(
-                        "Review decision",
-                        options=DECISIONS,
-                        index=DECISIONS.index(current_decision),
-                        key=f"decision_{loaded_id}_{version}_{key}",
-                    )
-
-                    corrections_text = st.text_area(
-                        "Corrections (JSON, for EDIT only)",
-                        value=json.dumps(
-                            saved.get("corrected_data") or {},
-                            ensure_ascii=False,
-                            indent=2,
-                        ),
-                        key=f"corrections_{loaded_id}_{version}_{key}",
-                        help=(
-                            'Example: {"publication_year": 2024}. '
-                            "Do not edit evidence."
-                        ),
-                    )
-
-                    comment = st.text_input(
-                        "Review comment (optional)",
-                        max_chars=2000,
-                        key=f"comment_{loaded_id}_{version}_{key}",
-                    )
-
-                    selected_reviews.append(
-                        (
-                            collection,
-                            index,
-                            decision,
-                            corrections_text,
-                            comment,
-                        )
-                    )
-
-        submitted = st.form_submit_button(
-            "Save review decisions",
-            type="primary",
-        )
-
-    if not submitted:
-        return
-
-    reviews = []
-
-    for collection, index, decision, corrections_text, comment in selected_reviews:
-        if decision == "NOT_REVIEWED":
-            continue
-
-        item = {
-            "collection": collection,
-            "record_index": index,
-            "decision": decision,
-            "comment": comment or None,
-        }
-
-        if decision == "EDIT":
-            try:
-                corrections = json.loads(corrections_text)
-            except json.JSONDecodeError:
-                st.error(
-                    f"Invalid JSON in {collection} #{index + 1}"
-                )
-                return
-
-            if not isinstance(corrections, dict) or not corrections:
-                st.error(
-                    f"EDIT requires a JSON object with corrections "
-                    f"for {collection} #{index + 1}"
-                )
-                return
-
-            item["corrected_data"] = corrections
-
-        reviews.append(item)
-
-    if not reviews:
-        st.warning("Select at least one review decision.")
-        return
-
+def save_reviews(api_request, display_api_error, loaded_id, version, reviews):
     response = api_request(
         "PATCH",
         f"/ai/extractions/{loaded_id}/review",
