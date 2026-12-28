@@ -1,0 +1,34 @@
+import unittest
+from s08_cv_compare import compare
+
+
+class TestComparison(unittest.TestCase):
+    def setUp(self):
+        self.ref = dict(specialization="Hydrology", degrees=[], publications=[],
+                        teaching_experience=[], research_projects=[dict(title="River", funding_amount=47500)])
+        self.actual = dict(self.ref, research_projects=[dict(title="River", funding_amount="47500.00",
+                           evidence=[dict(source_id="R01_EN", excerpt="River")])])
+
+    def score(self):
+        return compare("R01_EN", "River project", self.ref, self.actual)
+
+    def test_numeric_amount(self):
+        self.assertEqual(self.score()["matched_fields"], 3)
+        self.assertEqual(self.score()["paired_with_exact_excerpt"], 1)
+
+    def test_duplicate_not_double_counted(self):
+        self.actual["research_projects"] *= 2
+        self.assertEqual(self.score()["paired"], 0)
+
+    def test_wrong_source(self):
+        self.actual["research_projects"][0]["evidence"][0]["source_id"] = "other"
+        self.assertEqual(self.score()["paired_with_exact_excerpt"], 0)
+
+    def test_missing_budget_and_inference(self):
+        self.ref["research_projects"][0]["funding_amount"] = None
+        self.actual["research_areas"] = "sensor calibration"
+        self.assertEqual(len(self.score()["review"]), 2)
+
+    def test_equal_counts_wrong_title(self):
+        self.actual["research_projects"][0]["title"] = "Other"
+        self.assertEqual(self.score()["paired"], 0)

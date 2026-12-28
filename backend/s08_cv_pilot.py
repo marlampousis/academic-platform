@@ -49,7 +49,10 @@ def run_live(case, source, expected):
     print("Record counts | expected | extracted")
     for group in GROUPS:
         print(group, len(expected[group]), len(getattr(result, group)))
-    print("Manually compare fields and excerpts. No records approved or saved.")
+    from s08_cv_compare import compare
+    print(json.dumps(compare(case, source, expected, result.model_dump(mode="json")),
+                     indent=2, ensure_ascii=False))
+    print("Review translations, inferred fields and excerpt relevance manually. No records saved.")
 
 
 def main():

@@ -51,7 +51,10 @@ The demo API uses http://127.0.0.1:8008/s08, an ephemeral signing key and a dedi
 
 C01, C04, C07 and C08 passed the original offline check at 466afbb. Keep the original ZIP and all existing database records. R01–R06 are fictional CV pairs only, separate from reviewer logins. Do not seed them or attach them to candidates.
 
-- [ ] From backend run `python s08_cv_pilot.py "$HOME\Downloads\S08_CV_Pilot_v2.zip"`. This checks 12 fixed PDFs through the AI upload reader. The reference fields cover selected facts only.
-- [ ] Append `--live R01_EN` and then separately `--live R01_EL` to call the existing Gemini extraction service on one synthetic text per run. Provider retries may occur. The CLI uses the local .env, does not enable the demo API and does not approve data.
+- [x] From backend run `python s08_cv_pilot.py "$HOME\Downloads\S08_CV_Pilot_v2.zip"`. This checks 12 fixed PDFs through the AI upload reader. The reference fields cover selected facts only.
+- [x] At c7ac05d all 31 focused tests and 12 offline CVs passed locally. R01_EN, gemini-3.5-flash-lite, 2026-12-28T18:49:50Z. Offline replay paired 7/7 records, matched 32/32 selected fields and found an exact excerpt per record. Flood forecasting is supported by the biography. Sensor calibration is an unsupported inference. No approval.
+- [ ] Append `--live R01_EL` to call the existing Gemini extraction service on one synthetic text per run. Provider retries may occur. The CLI uses the local .env, does not enable the demo API and does not approve data.
 - [ ] Compare titles, dates, roles, budgets, missing fields, duplicates and exact excerpts against source and reference.json. Record model and time. Report record omissions and inventions separately. Compare the same person across languages. These paired cases are a small pilot.
 - [ ] Test candidate review, correction, explicit approval and duplicate handling through the application separately.
+
+Comparison matches unique degree types or record titles within these fixtures. It ignores case, whitespace and Unicode composition, compares numeric budgets and includes reference nulls. Ambiguous pairs earn no fields. An exact excerpt establishes text presence only. Research area warnings use literal phrase matching. Manually check paraphrases, extra claims and translations.

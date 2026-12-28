@@ -1,0 +1,62 @@
+"""Conservative checks for the fixed bilingual pilot. No semantic grading."""
+from decimal import Decimal
+import unicodedata
+
+
+def norm(value):
+    if isinstance(value, str):
+        return " ".join(unicodedata.normalize("NFC", value).casefold().split())
+    return value
+
+
+def compare(case, source, expected, actual):
+    matched = total = paired = exact = 0
+    notes = []
+
+    def fields(label, reference, record):
+        nonlocal matched, total
+        for key, value in reference.items():
+            total += 1
+            if record is None:
+                continue
+            got = record.get(key)
+            if key == "funding_amount" and got is not None and value is not None:
+                same = Decimal(str(got)) == Decimal(str(value))
+            else:
+                same = norm(got) == norm(value)
+            if same:
+                matched += 1
+            else:
+                notes.append(f"{label}.{key} expected {value!r}, received {got!r}")
+
+    fields("profile", {"specialization": expected["specialization"]}, actual)
+    count = 0
+    for group in ("degrees", "publications", "teaching_experience", "research_projects"):
+        key = {"degrees": "degree_type", "teaching_experience": "course_title"}.get(group, "title")
+        remaining = list(actual[group])
+        count += len(remaining)
+        for ref in expected[group]:
+            label = f"{group} / {ref[key]}"
+            candidates = [r for r in remaining if norm(r[key]) == norm(ref[key])]
+            if len(candidates) != 1:
+                notes.append(f"{label} needs review ({len(candidates)} matching records)")
+                fields(label, ref, None)
+                continue
+            row = candidates[0]
+            remaining.remove(row)
+            paired += 1
+            fields(label, ref, row)
+            if any(e["source_id"] == case and e["excerpt"].strip() and e["excerpt"] in source
+                   for e in row.get("evidence", [])):
+                exact += 1
+            else:
+                notes.append(f"{label} needs an exact source excerpt")
+        for row in remaining:
+            notes.append(f"Unpaired {group} / {row[key]}")
+    for area in (actual.get("research_areas") or "").split(","):
+        if area.strip() and norm(area) not in norm(source):
+            notes.append(f"Check research area against source: {area.strip()}")
+    return {"paired": paired, "expected": sum(len(expected[k]) for k in
+            ("degrees", "publications", "teaching_experience", "research_projects")),
+            "extracted": count, "matched_fields": matched, "reference_fields": total,
+            "paired_with_exact_excerpt": exact, "review": notes}
