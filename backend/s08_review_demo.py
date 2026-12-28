@@ -14,6 +14,7 @@ SOURCE = (
 )
 
 
+C16_BIO = "I taught data analysis at Example University in 2024-2025."
 EDITOR_LABEL = "s08-c16-editor-v1"
 
 
@@ -58,7 +59,7 @@ def verify_reviewed(payload, counts, events, uid, profile, label):
     return actions
 
 
-def verify_saved(payload, publications, teaching, counts, events, uid, profile, label=LABEL):
+def verify_saved(payload, publications, teaching, counts, events, uid, profile, label=LABEL, edited=False):
     expected = {"degrees": 0, "publications": 1, "research_projects": 0, "teaching_experience": 1}
     require(counts == expected, "Unexpected academic counts")
     check_decisions(payload, label)
@@ -67,7 +68,11 @@ def verify_saved(payload, publications, teaching, counts, events, uid, profile, 
     require([tuple(row[1:]) for row in teaching] == [
         ("Ανάλυση δεδομένων", "Example University", "2024-2025", "Lecturer")],
         "Wrong saved teaching record")
-    require(not any(profile), "Expected blank biography and research areas")
+    if edited:
+        require(label == EDITOR_LABEL and profile[0] == C16_BIO and not profile[1],
+                "Expected the C16 manual biography and blank research areas")
+    else:
+        require(not any(profile), "Expected blank biography and research areas")
     require(all(actor == uid for actor, _, _ in events), "Unexpected review actor")
     actions = [action for _, action, _ in events]
     require({"RECORD_ACCEPT", "RECORD_EDIT", "RECORD_REJECT"} <= set(actions),
@@ -79,7 +84,7 @@ def verify_saved(payload, publications, teaching, counts, events, uid, profile, 
     return actions
 
 
-def audit(db, text, aid, pid, uid, counts, candidate, label, reviewed):
+def audit(db, text, aid, pid, uid, counts, candidate, label, reviewed, edited):
     def rows(sql):
         return db.execute(text(sql), {"aid": aid, "pid": pid}).all()
 
@@ -95,11 +100,12 @@ def audit(db, text, aid, pid, uid, counts, candidate, label, reviewed):
         print(candidate, "events:", " -> ".join(actions))
         print("Review verified | 2021 -> 2024 | zero official records | no approval | read-only")
         return
-    actions = verify_saved(payload, pubs, courses, counts, events, uid, profile, label)
+    actions = verify_saved(payload, pubs, courses, counts, events, uid, profile, label, edited)
     print(candidate, "events:", " -> ".join(actions))
     print("Publication ID", pubs[0][0], "| original 2021 | official 2024")
     print("Teaching ID", courses[0][0], "| Greek course and year verified")
-    print(candidate, "approval verified | one final approval | profile text blank | read-only")
+    detail = "manual biography verified, research areas blank" if edited else "profile text blank"
+    print(candidate, "approval verified | one final approval |", detail, "| read-only")
 
 
 def main():
@@ -107,9 +113,14 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--create", action="store_true")
     mode.add_argument("--verify-approved", type=int, metavar="ARTIFACT_ID")
+    mode.add_argument("--verify-profile", type=int, metavar="ARTIFACT_ID")
     mode.add_argument("--verify-reviewed", type=int, metavar="ARTIFACT_ID")
     parser.add_argument("--candidate", choices=("C08", "C16"), default="C08")
     args = parser.parse_args()
+    edited = args.verify_profile is not None
+    if edited:
+        require(args.candidate == "C16", "Profile exercise requires C16")
+        args.verify_approved = args.verify_profile
     email, label = (EMAIL, LABEL) if args.candidate == "C08" else ("thesis.c16@example.org", EDITOR_LABEL)
     from dotenv import dotenv_values
     from sqlalchemy import create_engine, text
@@ -151,7 +162,7 @@ def main():
                 status = "IN_REVIEW" if reviewed else "APPROVED"
                 require(rows and rows[0][0] == aid and rows[0][1] == status,
                         f"Expected {args.candidate} artifact {aid} at {status}")
-                audit(db, text, aid, pid, uid, counts, args.candidate, label, reviewed)
+                audit(db, text, aid, pid, uid, counts, args.candidate, label, reviewed, edited)
             if rows:
                 print("Exercise ID, status, version:", tuple(rows[0]))
                 return

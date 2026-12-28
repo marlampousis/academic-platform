@@ -99,6 +99,79 @@ def review_inputs(payload, loaded_id, version):
     return pending, invalid
 
 
+PROFILE_FIELDS = ("biography", "research_areas")
+
+
+def profile_changes(payload, current, choices, edits):
+    changes = {}
+    for field in PROFILE_FIELDS:
+        action = choices.get(field, "Keep current")
+        if action in ("Keep current", "Reject suggestion"):
+            continue
+        if action not in ("Accept suggestion", "Edit"):
+            raise ValueError("Invalid profile choice")
+        value = (edits.get(field) if action == "Edit" else payload.get(field)) or ""
+        if not value.strip():
+            raise ValueError(f"{label(field)} cannot be blank. Choose Keep current to skip.")
+        if value.strip() != current.get(field):
+            changes[field] = value.strip()
+    return changes
+
+
+def profile_editor(api_request, display_api_error, artifact_id, payload):
+    if not st.checkbox("Review my profile separately", key=f"profile_open_{artifact_id}"):
+        return
+    st.caption("Reject keeps the existing value. A publication title alone does not establish a "
+               "research area. Remove test notices and footers from biographies.")
+    try:
+        response = api_request("GET", "/profiles/me")
+        if response.status_code != 200:
+            display_api_error(response)
+            return
+        current = response.json()
+        prefix = f"profile_{current['id']}_{artifact_id}"
+        if st.session_state.pop(f"{prefix}_saved", False):
+            st.success("Profile saved separately. The original extraction is unchanged.")
+        choices, edits = {}, {}
+        for field in PROFILE_FIELDS:
+            st.text(f"Current {label(field).lower()}: {current.get(field) or 'Blank'}")
+            options = ["Keep current", "Edit"]
+            if payload.get(field):
+                options.extend(["Accept suggestion", "Reject suggestion"])
+            choices[field] = st.selectbox(label(field), options, key=f"{prefix}_{field}")
+            if choices[field] == "Edit":
+                edits[field] = st.text_area(f"New {label(field).lower()}",
+                    value=payload.get(field) or current.get(field) or "", key=f"{prefix}_{field}_value")
+        try:
+            changes = profile_changes(payload, current, choices, edits)
+        except ValueError as exc:
+            st.warning(str(exc))
+            return
+        if not changes:
+            st.caption("No profile changes to save.")
+            return
+        st.markdown("**Proposed profile changes**")
+        for field, value in changes.items():
+            st.text(f"{label(field)}: {value}")
+        import hashlib
+        signature = hashlib.sha256(repr((current, changes, choices)).encode()).hexdigest()
+        confirmed = st.checkbox("I confirm these changes to my live profile.",
+                                key=f"{prefix}_confirm_{signature}")
+        if st.button("Save profile changes", disabled=not confirmed,
+                     key=f"{prefix}_save_{signature}") and confirmed:
+            result = api_request("PUT", "/profiles/me", json=changes)
+            if result.status_code != 200:
+                display_api_error(result)
+                return
+            if any(result.json().get(k) != v for k, v in changes.items()):
+                st.warning("Reload your profile to verify the saved values.")
+                return
+            st.session_state[f"{prefix}_saved"] = True
+            st.rerun()
+    except requests.RequestException:
+        st.error("Could not verify the profile. Reload before trying again.")
+
+
 def candidate_ai_review_page(api_request, display_api_error):
     st.subheader("AI CV Extraction Review")
     st.caption(
@@ -348,6 +421,9 @@ def candidate_ai_review_page(api_request, display_api_error):
                "Correct your biography manually in your profile and check research areas against the CV.")
     for field in ("biography", "research_areas"):
         st.text(f"{field.replace('_', ' ').capitalize()}: {payload.get(field) or 'No suggestion'}")
+
+    if status == "APPROVED":
+        profile_editor(api_request, display_api_error, loaded_id, payload)
 
     dirty = False
     if status in ("REVIEW_REQUIRED", "IN_REVIEW"):
