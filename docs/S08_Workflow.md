@@ -83,8 +83,9 @@ Run `python s08_replay_baseline.py "$HOME\Downloads\S08_CV_Pilot_v2.zip" "$HOME\
 
 Keep C01 submission 7719 and C04 blocked draft 7720 intact. Restart the isolated API and UI with email disabled. Run `python s08_review_demo.py` from backend to check the empty C08 record collections. With `--create` this adds a synthetic run, extraction and excerpts in academic_platform_s08. Repeating returns the existing ID. Exclude this scripted case from model metrics.
 
-- [ ] Sign in as thesis.c08@example.org. Load the printed artifact ID in AI CV Review. Reject the unsupported PhD, edit the publication year to 2024 and accept the Greek teaching record. Save decisions and reload. Capture the saved summary and disabled approval button. Run the read-only check again and confirm zero records.
+- [x] C08 artifact 12300 was IN_REVIEW at version 2 with zero academic records. The approved summary shows the rejected PhD, corrected year 2021 → 2024 and accepted Greek course.
 - [ ] Treat the test disclaimer and inferred research area as unsuitable for the profile. Profile correction is manual and outside credential approval.
-- [ ] After checking the saved decisions, explicitly confirm and approve once. Capture created IDs and check for one publication, one teaching record, no degree and no project. This changes the initially sparse demo profile.
+- [x] At 7848976 the demo reached APPROVED version 4 with one publication and one teaching record, zero degrees and zero projects. C01 snapshot and history still passed. 54 focused tests passed on Windows.
+- [ ] Before manually changing C08, run `python s08_review_demo.py --verify-approved 12300` to verify stored values, original suggestions, review actions, a single final approval and blank profile text. Save the two printed IDs. This read-only audit checks existing history. Repeat-request rejection is covered separately by integration tests.
 - [ ] Phase B covers degree completion, unsupported areas, footer filtering, bilingual degree names, missing information and duplicates.
 - [ ] Phase C repeats the same 12 PDFs with unchanged scoring. Compare field and excerpt counts, document limitations and chart the differences.

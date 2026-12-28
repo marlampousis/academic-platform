@@ -33,9 +33,58 @@ def suggestions():
     )
 
 
+def verify_saved(payload, publications, teaching, counts, events, uid, profile):
+    expected = {"degrees": 0, "publications": 1, "research_projects": 0, "teaching_experience": 1}
+    require(counts == expected, "Unexpected C08 academic counts")
+    original = suggestions().model_dump(mode="json")
+    for group in expected:
+        require(payload.get(group) == original[group], f"Original {group} changed")
+    reviews = payload.get("_candidate_reviews", {})
+    require({k: v.get("decision") for k, v in reviews.items()} == {
+        "degrees:0": "REJECT", "publications:0": "EDIT", "teaching_experience:0": "ACCEPT"
+    }, "Unexpected saved decisions")
+    require(reviews["publications:0"]["corrected_data"] == {"publication_year": 2024},
+            "Unexpected publication correction")
+    require([tuple(row[1:]) for row in publications] == [
+        ("Coastal data quality", "Synthetic Studies", 2024)], "Wrong saved publication")
+    require([tuple(row[1:]) for row in teaching] == [
+        ("Ανάλυση δεδομένων", "Example University", "2024-2025", "Lecturer")],
+        "Wrong saved teaching record")
+    require(not any(profile), "Expected blank C08 biography and research areas")
+    require(all(actor == uid for actor, _, _ in events), "Unexpected review actor")
+    actions = [action for _, action, _ in events]
+    require({"RECORD_ACCEPT", "RECORD_EDIT", "RECORD_REJECT"} <= set(actions),
+            "Incomplete review history")
+    require(actions.count("FINAL_APPROVAL") == 1 and actions[-1] == "FINAL_APPROVAL",
+            "Expected one final approval as last event")
+    require(events[-1][2] == {"status": "APPROVED", "created_records": expected},
+            "Approval audit counts differ")
+    return actions
+
+
+def audit(db, text, aid, pid, uid, counts):
+    def rows(sql):
+        return db.execute(text(sql), {"aid": aid, "pid": pid}).all()
+
+    payload = rows("SELECT payload_json FROM public.ai_artifacts WHERE id=:aid")[0][0]
+    pubs = rows("SELECT id, title, journal_name, publication_year FROM public.publications WHERE profile_id=:pid")
+    courses = rows("SELECT id, course_title, institution_name, academic_year, teaching_role "
+                   "FROM public.teaching_experience WHERE profile_id=:pid")
+    profile = rows("SELECT biography, research_areas FROM public.academic_profiles WHERE id=:pid")[0]
+    events = rows("SELECT reviewer_id, action, after_json FROM public.ai_review_events "
+                  "WHERE artifact_id=:aid ORDER BY id")
+    actions = verify_saved(payload, pubs, courses, counts, events, uid, profile)
+    print("C08 events:", " -> ".join(actions))
+    print("Publication ID", pubs[0][0], "| original 2021 | official 2024")
+    print("Teaching ID", courses[0][0], "| Greek course and year verified")
+    print("C08 approval verified | one final approval | profile text blank | read-only")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--create", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--create", action="store_true")
+    mode.add_argument("--verify-approved", type=int, metavar="ARTIFACT_ID")
     args = parser.parse_args()
     from dotenv import dotenv_values
     from sqlalchemy import create_engine, text
@@ -51,7 +100,7 @@ def main():
         conn.rollback()
         with Session(bind=conn) as db, db.begin():
             if not args.create:
-                db.execute(text("SET TRANSACTION READ ONLY"))
+                db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
             require(db.execute(text("SELECT current_database(), version_num FROM public.alembic_version")).one()
                     == (DEMO, HEAD), "Unexpected database or revision")
             lock = " FOR UPDATE OF p" if args.create else ""
@@ -71,6 +120,10 @@ def main():
                       for table in ("degrees", "publications", "research_projects", "teaching_experience")}
             print(DEMO, EMAIL, counts)
             require(len(rows) <= 1, "Multiple exercises found")
+            if args.verify_approved is not None:
+                require(rows and rows[0][0] == args.verify_approved and rows[0][1] == "APPROVED",
+                        "Expected approved C08 artifact ID")
+                audit(db, text, args.verify_approved, pid, uid, counts)
             if rows:
                 print("Exercise ID, status, version:", tuple(rows[0]))
                 return
