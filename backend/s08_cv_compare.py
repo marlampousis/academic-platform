@@ -53,6 +53,18 @@ def compare(case, source, expected, actual):
                 notes.append(f"{label} needs an exact source excerpt")
         for row in remaining:
             notes.append(f"Unpaired {group} / {row[key]}")
+    # Review-only diagnostics for these fixed synthetic fixtures.
+    footers = ("Fictional academic record for software testing only",
+               "Φανταστικό βιογραφικό αποκλειστικά για δοκιμές λογισμικού")
+    for field in ("biography", "research_areas", "specialization"):
+        if any(norm(footer) in norm(actual.get(field) or "") for footer in footers):
+            notes.append(f"{field} contains a synthetic CV disclaimer")
+    if case in ("R03_EN", "R03_EL"):
+        for project in actual["research_projects"]:
+            if project.get("currency") is not None:
+                notes.append("R03 provides no funding currency. Review currency.")
+            if norm(project.get("funding_organization") or "") != "bay research fund":
+                notes.append("R03: check the named funder against Bay Research Fund.")
     for area in (actual.get("research_areas") or "").split(","):
         if area.strip() and norm(area) not in norm(source):
             notes.append(f"Check research area against source: {area.strip()}")
