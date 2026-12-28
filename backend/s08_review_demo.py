@@ -39,6 +39,9 @@ def suggestions(label=LABEL):
 
 def check_decisions(payload, label):
     original = suggestions(label).model_dump(mode="json")
+    # Frozen C08/C16 artifacts predate the extraction status field.
+    if len(payload.get("degrees", [])) == 1 and "degree_status" not in payload["degrees"][0]:
+        original["degrees"][0].pop("degree_status", None)
     for group in ("degrees", "publications", "research_projects", "teaching_experience", "biography", "research_areas"):
         require(payload.get(group) == original[group], f"Original {group} changed")
     reviews = payload.get("_candidate_reviews", {})

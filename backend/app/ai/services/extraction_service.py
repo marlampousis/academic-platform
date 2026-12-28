@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 from langchain_core.runnables import Runnable
 from langchain_google_genai import ChatGoogleGenerativeAI
 
+from app.ai.services.degree_status import check_degree_status
 from app.ai.schemas.extraction import AcademicCVExtraction
 
 from app.ai.services.evidence_validation import (
@@ -41,6 +42,14 @@ teaching experience, dates, identifiers or institutions.
 Return the fields defined in the output schema.
 Use null for unknown optional values and empty lists
 when there are no corresponding records.
+
+For Greek and English degrees set degree_status explicitly:
+- COMPLETED only with explicit award or graduation evidence.
+- IN_PROGRESS for current study, candidacy or expected graduation.
+- UNKNOWN when unclear. Dates or titles alone cannot prove completion.
+Use null for an expected end_year. Quote the status wording in evidence for
+that degree alone. Omit talks, seminars and other people's qualifications.
+Do not infer a degree from attendance at an event about doctoral studies.
 
 For every extracted academic record:
 - Provide an evidence reference.
@@ -85,7 +94,7 @@ CV:
         except EvidenceValidationError as exc:
             raise AIExtractionError(str(exc)) from exc
 
-        return extraction
+        return check_degree_status(extraction)
 
 
 

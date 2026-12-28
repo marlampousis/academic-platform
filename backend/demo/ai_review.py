@@ -53,6 +53,9 @@ def review_inputs(payload, loaded_id, version):
                     st.caption("CV excerpt")
                     st.text(source["excerpt"])
                 fields = {k: v for k, v in record.items() if k != "evidence"}
+                if collection == "degrees":
+                    fields.setdefault("degree_status", "UNKNOWN")
+                    st.caption("Degree status is self-declared. Check the excerpt before accepting.")
                 st.caption("Original suggestion")
                 st.text(describe({k: v for k, v in fields.items() if v is not None}))
                 options = DECISIONS if current == "NOT_REVIEWED" else DECISIONS[1:]
@@ -63,6 +66,13 @@ def review_inputs(payload, loaded_id, version):
                     st.caption("Change only the fields that need correction. Clear an optional value to remove it.")
                     for field, original in fields.items():
                         initial = (saved.get("corrected_data") or {}).get(field, original)
+                        if field == "degree_status":
+                            options = ["UNKNOWN", "IN_PROGRESS", "COMPLETED"]
+                            choice = st.selectbox("Degree status", options, index=options.index(initial),
+                                                  key=f"edit_{prefix}_{field}")
+                            if choice != original:
+                                changes[field] = choice
+                            continue
                         widget = st.text_area if field in ("description", "abstract") else st.text_input
                         raw = widget(label(field), value="" if initial is None else str(initial),
                                      key=f"edit_{prefix}_{field}",

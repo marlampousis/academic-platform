@@ -2,6 +2,7 @@
 from datetime import date
 from decimal import Decimal
 from enum import Enum
+from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -37,6 +38,7 @@ class ExtractionIssue(BaseModel):
 
 
 class ExtractedDegree(BaseModel):
+    degree_status: Literal["UNKNOWN", "IN_PROGRESS", "COMPLETED"] = "UNKNOWN"
     degree_type: str
     title: str
     field_of_study: str | None = None
