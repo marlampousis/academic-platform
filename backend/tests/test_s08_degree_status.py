@@ -16,7 +16,7 @@ class TestDegreeStatus(unittest.TestCase):
         return result.degrees[0]
 
     def test_explicit_award(self):
-        for text in ("PhD awarded in 2024", "Απέκτησα διδακτορικό το 2024"):
+        for text in ("PhD awarded in 2024", "Πτυχίο / Ολοκληρώθηκε", "Απέκτησα διδακτορικό το 2024"):
             self.assertEqual(self.checked(text).degree_status, "COMPLETED")
 
     def test_candidacy(self):

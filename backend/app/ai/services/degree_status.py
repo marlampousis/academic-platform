@@ -7,7 +7,7 @@ from app.ai.schemas.extraction import ExtractionIssue
 ONGOING = re.compile(r"\b(?:candidate|currently pursuing|in progress|ongoing|expected|"
                      r"υποψηφι\w*|σε εξελιξη|αναμεν\w*|εκπον\w*)\b")
 AWARD = re.compile(r"\b(?:awarded|conferred|graduated|earned|completed|obtained|"
-                   r"απονεμηθηκε|ολοκληρωσ\w*|απεκτησ\w*|ελαβ\w*|πτυχιουχ\w*)\b")
+                   r"απονεμηθηκε|ολοκληρωθηκε|ολοκληρωσ\w*|απεκτησ\w*|ελαβ\w*|πτυχιουχ\w*)\b")
 UNCERTAIN = re.compile(r"\b(?:not|never|no|incomplete|withdrew|withdrawn|discontinued|"
                        r"talk|seminar|workshop|δεν|χωρισ|διεκοψ\w*|σεμιναρι\w*|ομιλια)\b")
 
