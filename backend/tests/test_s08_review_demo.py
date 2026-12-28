@@ -139,3 +139,41 @@ class TestFieldEditor(unittest.TestCase):
         self.page["candidate_ai_review_page"](api, MagicMock())
         api.assert_not_called()
         self.st.checkbox.assert_not_called()
+
+
+class TestLiveEditorAudit(unittest.TestCase):
+    def setUp(self):
+        from s08_review_demo import EDITOR_LABEL, verify_reviewed
+        self.check = verify_reviewed
+        payload = suggestions(EDITOR_LABEL).model_dump(mode="json")
+        payload["_candidate_reviews"] = {
+            "degrees:0": {"decision": "REJECT"},
+            "publications:0": {"decision": "EDIT", "corrected_data": {"publication_year": 2024}},
+            "teaching_experience:0": {"decision": "ACCEPT"},
+        }
+        events = [(7, "RECORD_" + d, {}) for d in ("REJECT", "EDIT", "ACCEPT")]
+        self.args = [payload, dict(degrees=0, publications=0, teaching_experience=0,
+                                  research_projects=0), events, 7, (None, None), EDITOR_LABEL]
+
+    def test_c16_review(self):
+        self.assertEqual(len(self.check(*self.args)), 3)
+
+    def test_wrong_source(self):
+        self.args[-1] = LABEL
+        with self.assertRaises(SystemExit):
+            self.check(*self.args)
+
+    def test_premature_import(self):
+        self.args[1]["publications"] = 1
+        with self.assertRaises(SystemExit):
+            self.check(*self.args)
+
+    def test_unexpected_approval(self):
+        self.args[2].append((7, "FINAL_APPROVAL", {}))
+        with self.assertRaises(SystemExit):
+            self.check(*self.args)
+
+    def test_wrong_reviewer(self):
+        self.args[3] = 8
+        with self.assertRaises(SystemExit):
+            self.check(*self.args)

@@ -1,4 +1,4 @@
-"""One controlled review exercise on the isolated C08 profile. No AI or email."""
+"""Controlled C08 and C16 review exercises on the isolated demo. No AI or email."""
 import argparse
 import os
 
@@ -14,11 +14,14 @@ SOURCE = (
 )
 
 
-def suggestions():
+EDITOR_LABEL = "s08-c16-editor-v1"
+
+
+def suggestions(label=LABEL):
     from app.ai.schemas.extraction import AcademicCVExtraction
 
     def evidence(i):
-        return [dict(source_id=LABEL, excerpt=SOURCE[i])]
+        return [dict(source_id=label, excerpt=SOURCE[i])]
 
     return AcademicCVExtraction(
         biography="Fictional academic record for software testing only.",
@@ -33,11 +36,9 @@ def suggestions():
     )
 
 
-def verify_saved(payload, publications, teaching, counts, events, uid, profile):
-    expected = {"degrees": 0, "publications": 1, "research_projects": 0, "teaching_experience": 1}
-    require(counts == expected, "Unexpected C08 academic counts")
-    original = suggestions().model_dump(mode="json")
-    for group in expected:
+def check_decisions(payload, label):
+    original = suggestions(label).model_dump(mode="json")
+    for group in ("degrees", "publications", "research_projects", "teaching_experience", "biography", "research_areas"):
         require(payload.get(group) == original[group], f"Original {group} changed")
     reviews = payload.get("_candidate_reviews", {})
     require({k: v.get("decision") for k, v in reviews.items()} == {
@@ -45,12 +46,28 @@ def verify_saved(payload, publications, teaching, counts, events, uid, profile):
     }, "Unexpected saved decisions")
     require(reviews["publications:0"]["corrected_data"] == {"publication_year": 2024},
             "Unexpected publication correction")
+
+
+def verify_reviewed(payload, counts, events, uid, profile, label):
+    check_decisions(payload, label)
+    require(not any(counts.values()) and not any(profile), "Official records or profile text present")
+    require(all(actor == uid for actor, _, _ in events), "Unexpected review actor")
+    actions = [action for _, action, _ in events]
+    require(set(actions) == {"RECORD_ACCEPT", "RECORD_EDIT", "RECORD_REJECT"},
+            "Expected all three decisions and no approval")
+    return actions
+
+
+def verify_saved(payload, publications, teaching, counts, events, uid, profile, label=LABEL):
+    expected = {"degrees": 0, "publications": 1, "research_projects": 0, "teaching_experience": 1}
+    require(counts == expected, "Unexpected academic counts")
+    check_decisions(payload, label)
     require([tuple(row[1:]) for row in publications] == [
         ("Coastal data quality", "Synthetic Studies", 2024)], "Wrong saved publication")
     require([tuple(row[1:]) for row in teaching] == [
         ("Ανάλυση δεδομένων", "Example University", "2024-2025", "Lecturer")],
         "Wrong saved teaching record")
-    require(not any(profile), "Expected blank C08 biography and research areas")
+    require(not any(profile), "Expected blank biography and research areas")
     require(all(actor == uid for actor, _, _ in events), "Unexpected review actor")
     actions = [action for _, action, _ in events]
     require({"RECORD_ACCEPT", "RECORD_EDIT", "RECORD_REJECT"} <= set(actions),
@@ -62,7 +79,7 @@ def verify_saved(payload, publications, teaching, counts, events, uid, profile):
     return actions
 
 
-def audit(db, text, aid, pid, uid, counts):
+def audit(db, text, aid, pid, uid, counts, candidate, label, reviewed):
     def rows(sql):
         return db.execute(text(sql), {"aid": aid, "pid": pid}).all()
 
@@ -73,11 +90,16 @@ def audit(db, text, aid, pid, uid, counts):
     profile = rows("SELECT biography, research_areas FROM public.academic_profiles WHERE id=:pid")[0]
     events = rows("SELECT reviewer_id, action, after_json FROM public.ai_review_events "
                   "WHERE artifact_id=:aid ORDER BY id")
-    actions = verify_saved(payload, pubs, courses, counts, events, uid, profile)
-    print("C08 events:", " -> ".join(actions))
+    if reviewed:
+        actions = verify_reviewed(payload, counts, events, uid, profile, label)
+        print(candidate, "events:", " -> ".join(actions))
+        print("Review verified | 2021 -> 2024 | zero official records | no approval | read-only")
+        return
+    actions = verify_saved(payload, pubs, courses, counts, events, uid, profile, label)
+    print(candidate, "events:", " -> ".join(actions))
     print("Publication ID", pubs[0][0], "| original 2021 | official 2024")
     print("Teaching ID", courses[0][0], "| Greek course and year verified")
-    print("C08 approval verified | one final approval | profile text blank | read-only")
+    print(candidate, "approval verified | one final approval | profile text blank | read-only")
 
 
 def main():
@@ -85,7 +107,10 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--create", action="store_true")
     mode.add_argument("--verify-approved", type=int, metavar="ARTIFACT_ID")
+    mode.add_argument("--verify-reviewed", type=int, metavar="ARTIFACT_ID")
+    parser.add_argument("--candidate", choices=("C08", "C16"), default="C08")
     args = parser.parse_args()
+    email, label = (EMAIL, LABEL) if args.candidate == "C08" else ("thesis.c16@example.org", EDITOR_LABEL)
     from dotenv import dotenv_values
     from sqlalchemy import create_engine, text
     from sqlalchemy.engine import make_url
@@ -109,25 +134,28 @@ def main():
                 JOIN public.academic_profiles p ON p.user_id=u.id
                 JOIN public.roles r ON r.id=u.role_id
                 WHERE u.email=:email AND u.is_active AND r.code='CANDIDATE'
-            """ + lock), {"email": EMAIL}).one()
+            """ + lock), {"email": email}).one()
             rows = db.execute(text("""
                 SELECT a.id, a.status, a.version FROM public.ai_artifacts a
                 JOIN public.ai_runs r ON r.id=a.run_id
                 WHERE a.owner_user_id=:uid AND r.user_id=:uid AND r.model_name=:label
-            """), dict(uid=uid, label=LABEL)).all()
+            """), dict(uid=uid, label=label)).all()
             counts = {table: db.execute(text(f"SELECT count(*) FROM public.{table} WHERE profile_id=:pid"),
                                         {"pid": pid}).scalar_one()
                       for table in ("degrees", "publications", "research_projects", "teaching_experience")}
-            print(DEMO, EMAIL, counts)
+            print(DEMO, email, counts)
             require(len(rows) <= 1, "Multiple exercises found")
-            if args.verify_approved is not None:
-                require(rows and rows[0][0] == args.verify_approved and rows[0][1] == "APPROVED",
-                        "Expected approved C08 artifact ID")
-                audit(db, text, args.verify_approved, pid, uid, counts)
+            reviewed = args.verify_reviewed is not None
+            aid = args.verify_reviewed if reviewed else args.verify_approved
+            if aid is not None:
+                status = "IN_REVIEW" if reviewed else "APPROVED"
+                require(rows and rows[0][0] == aid and rows[0][1] == status,
+                        f"Expected {args.candidate} artifact {aid} at {status}")
+                audit(db, text, aid, pid, uid, counts, args.candidate, label, reviewed)
             if rows:
                 print("Exercise ID, status, version:", tuple(rows[0]))
                 return
-            require(not any(counts.values()), "Expected the original sparse C08 profile")
+            require(not any(counts.values()), "Expected an empty demo profile")
             if not args.create:
                 print("Ready. No changes made.")
                 return
@@ -135,11 +163,11 @@ def main():
             from app.ai.services.persistence_service import create_ai_run, save_extraction_artifact
             from app.ai.models import utc_now
             run = create_ai_run(db, user_id=uid, task_type="CV_EXTRACTION",
-                                provider="synthetic", model_name=LABEL)
+                                provider="synthetic", model_name=label)
             run.status = "SUCCEEDED"
             run.completed_at = utc_now()
-            item = save_extraction_artifact(db, run=run, owner_user_id=uid, extraction=suggestions(),
-                                            source_id=LABEL, cv_text="\n".join(SOURCE))
+            item = save_extraction_artifact(db, run=run, owner_user_id=uid, extraction=suggestions(label),
+                                            source_id=label, cv_text="\n".join(SOURCE))
             aid = item.id
         print("Created synthetic review exercise. Extraction artifact ID:", aid)
 

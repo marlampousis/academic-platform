@@ -330,7 +330,7 @@ def candidate_ai_review_page(api_request, display_api_error):
         for index, record in enumerate(payload.get(collection, [])):
             review = payload.get("_candidate_reviews", {}).get(f"{collection}:{index}", {})
             decision = review.get("decision", "NOT_REVIEWED")
-            synthetic |= any(e.get("source_id") == "s08-c08-review-v1"
+            synthetic |= any(e.get("source_id") in ("s08-c08-review-v1", "s08-c16-editor-v1")
                              for e in record.get("evidence", []))
             original = {k: v for k, v in record.items() if k != "evidence" and v is not None}
             result = {"ACCEPT": "Unchanged", "REJECT": "Excluded"}.get(decision, "Pending")
@@ -340,7 +340,7 @@ def candidate_ai_review_page(api_request, display_api_error):
                          "Original": describe(original),
                          "Review result": result})
     if synthetic:
-        st.info("Synthetic C08 exercise with deliberate errors. No live AI call.")
+        st.info("Synthetic review exercise with deliberate errors. No live AI call.")
     if rows:
         st.table(rows)
     st.markdown("#### Profile suggestions")
