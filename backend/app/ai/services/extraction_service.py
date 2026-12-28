@@ -6,6 +6,7 @@ from langchain_core.runnables import Runnable
 from langchain_google_genai import ChatGoogleGenerativeAI
 
 from app.ai.services.profile_evidence import clean_text, check_profile
+from app.ai.services.degree_titles import restore_titles
 from app.ai.services.degree_status import check_degree_status
 from app.ai.schemas.extraction import AcademicCVExtraction
 
@@ -54,6 +55,9 @@ with semicolons. Never infer interests from a publication, project, degree
 or specialization. Use null if absent. Ignore page numbers, synthetic test
 labels and disclaimers. Use only actual biographical text for biography.
 
+For each degree copy the entire printed title, including the subject and
+separator, in the original language. Keep degree_type and field_of_study
+separate. Include the full title line in the exact evidence excerpt.
 For Greek and English degrees set degree_status explicitly:
 - COMPLETED only with explicit award or graduation evidence.
 - IN_PROGRESS for current study, candidacy or expected graduation.
@@ -105,7 +109,7 @@ CV:
         except EvidenceValidationError as exc:
             raise AIExtractionError(str(exc)) from exc
 
-        return check_profile(check_degree_status(extraction), source)
+        return check_profile(check_degree_status(restore_titles(extraction)), source)
 
 
 
