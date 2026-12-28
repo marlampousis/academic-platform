@@ -41,8 +41,17 @@ The demo API uses http://127.0.0.1:8008/s08, an ephemeral signing key and a dedi
 - [x] C04 validation listed only PhD Degree as missing and blocked submission. The separate integration test confirmed HTTP 400, preserved draft and no snapshot or status event. Keep 7720 in draft.
 - [x] S08.2.9 passed through the HTTP integration test on academic_platform_test, including duplicate rejection, candidate login, Greek text, academic edits and account rollback.
 - [x] S08.2 closed at 0fe9dd85c9b73e7bf25464df14f1f3fe964740e6. Local python run_s07_regression.py at a27e164b850c with SMTP disabled passed 803 non-integration and 235 integration tests, 1,038 total. Zero failures, errors or skips. Working tree clean.
-- [ ] S08.3 offline PDF text check from backend with python s08_cv_preflight.py "$HOME\\Downloads\\S08_Evidence.zip". Check C01, C04, C07 and C08. This does not measure AI extraction accuracy.
+- [x] S08.3 offline PDF text check from backend with python s08_cv_preflight.py "$HOME\\Downloads\\S08_Evidence.zip". Check C01, C04, C07 and C08. This does not measure AI extraction accuracy.
 - [ ] Assign R01 chair, R02 member, R03 secretary and keep R04 unassigned.
 - [ ] Verify Greek and English AI extraction, missing information, correction, duplicate prevention and explicit candidate confirmation before saving.
 - [ ] Run admin eligibility and assignment, reviewer verification, advisory drafts, corrections, conflict, scoring, report lock and export.
 - [ ] Record the synthetic committee decision with a minutes reference. Save redacted evidence for success, missing evidence and access denial.
+
+## S08.3 bilingual pilot
+
+C01, C04, C07 and C08 passed the original offline check at 466afbb. Keep the original ZIP and all existing database records. R01–R06 are fictional CV pairs only, separate from reviewer logins. Do not seed them or attach them to candidates.
+
+- [ ] From backend run `python s08_cv_pilot.py "$HOME\Downloads\S08_CV_Pilot_v2.zip"`. This checks 12 fixed PDFs through the AI upload reader. The reference fields cover selected facts only.
+- [ ] Append `--live R01_EN` and then separately `--live R01_EL` to call the existing Gemini extraction service on one synthetic text per run. Provider retries may occur. The CLI uses the local .env, does not enable the demo API and does not approve data.
+- [ ] Compare titles, dates, roles, budgets, missing fields, duplicates and exact excerpts against source and reference.json. Record model and time. Report record omissions and inventions separately. Compare the same person across languages. These paired cases are a small pilot.
+- [ ] Test candidate review, correction, explicit approval and duplicate handling through the application separately.
