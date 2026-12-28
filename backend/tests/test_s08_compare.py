@@ -81,3 +81,29 @@ class TestPilotWarnings(unittest.TestCase):
     def test_missing_funder(self):
         self.actual["research_projects"][0]["funding_organization"] = None
         self.assertIn("Bay Research Fund", self.score()["review"][0])
+
+
+class TestCandidacyReview(unittest.TestCase):
+    def score(self, case, extra):
+        expected = dict(specialization="Computer Vision", degrees=[dict(degree_type="MSc")],
+                        publications=[], teaching_experience=[], research_projects=[])
+        msc = dict(degree_type="MSc", evidence=[dict(source_id=case, excerpt="MSc")])
+        return compare(case, "MSc", expected, dict(expected, degrees=[msc] + extra))
+
+    def test_only_masters_keeps_baseline_score(self):
+        report = self.score("R04_EN", [])
+        self.assertEqual(report["matched_fields"], 2)
+        self.assertEqual(report["paired"], 1)
+        self.assertIn("only the MSc", report["review"][0])
+
+    def test_unfinished_degree_is_not_an_award(self):
+        row = dict(degree_type="PhD", title="PhD candidate", end_year=None)
+        notes = self.score("R04_EL", [row])["review"]
+        self.assertTrue(any("non-MSc" in n for n in notes))
+        self.assertFalse(any("end year" in n for n in notes))
+
+    def test_unsupported_completion_year(self):
+        row = dict(degree_type="PhD", title="PhD", end_year=2026)
+        notes = self.score("R04_EN", [row])["review"]
+        self.assertTrue(any("end year" in n for n in notes))
+        self.assertFalse(any("R04" in n for n in self.score("R01_EN", [row])["review"]))

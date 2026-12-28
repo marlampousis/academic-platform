@@ -65,6 +65,16 @@ def compare(case, source, expected, actual):
                 notes.append("R03 provides no funding currency. Review currency.")
             if norm(project.get("funding_organization") or "") != "bay research fund":
                 notes.append("R03: check the named funder against Bay Research Fund.")
+    if case in ("R04_EN", "R04_EL"):
+        notes.append("R04: only the MSc is awarded. Doctoral candidacy began in 2024. "
+                     "Inspect the excerpts and issues for an in-progress qualification.")
+        for degree in actual["degrees"]:
+            if norm(degree.get("degree_type")) == "msc":
+                continue
+            notes.append(f"R04: review non-MSc record {degree.get('title')!r}. "
+                         "The CV supplies no doctoral institution or award.")
+            if degree.get("end_year") is not None:
+                notes.append("R04: no doctoral end year is supplied. Check the extra record.")
     for area in (actual.get("research_areas") or "").split(","):
         if area.strip() and norm(area) not in norm(source):
             notes.append(f"Check research area against source: {area.strip()}")
