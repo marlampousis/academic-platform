@@ -102,3 +102,13 @@ Keep C01 submission 7719 and C04 blocked draft 7720 intact. Restart the isolated
 From backend run `python s08_phase_c.py "$HOME\Downloads\S08_CV_Pilot_v2.zip" "$HOME\Downloads\S08_Baseline_v1.zip"` offline. Append `--live` for Gemini. Run one process at a time. Resume with identical inputs and commit. Keep the first successful result per case and disclose failures. No database or email actions.
 
 The comparison uses six paired synthetic profiles in two languages, the same model alias and unchanged scorer. Compare selected field agreement against the original 306/316, paired records, exact excerpts and extra records by language. Preserve missing and unexpected records in the report. Separately inspect completion, inferred interests, notices, missing fields and duplicates. Review excerpts manually. These development cases informed the improvements. Repeated measurements on them cannot establish generalization or language superiority. The archived 316/316 title-only diagnostic is separate from fresh runs. Outputs are pipeline results after postprocessing, not raw provider responses.
+
+
+### S08.4 Administrative review
+
+- [x] Super admin observed C01 application 7719 under review for 4785 and C04 draft 7720. Preserve the draft.
+- [ ] Restart both S08 launchers. Filter by UNDER_REVIEW and inspect the submitted PDFs, links and history. The original s08_submission_check.py expects SUBMITTED and is only for the earlier stage.
+- [ ] Compare the award, distinct relevant publications and distinct teaching years against the brief. Project experience is desirable. The checkboxes record inspection in the UI only. Include reasons in the saved decision.
+- [ ] Reload with filter ALL. Check the decision, actor, date and comment. Verify closure separately before committee setup, criteria, weights, membership, assignment and evaluation start.
+
+The S08-only evidence endpoint expects the synthetic kit and one demo administrator. File checks do not establish eligibility. The checklist is not an API enforcement mechanism. Live review and decision verification pending.

@@ -1033,8 +1033,7 @@ def admin_dashboard():
                     if applications:
                         application_options = {
                             application["id"]: (
-                                f"Application {application['id']} "
-                                f"- {application['status']}"
+                                f"Application {application['id']}"
                             )
                             for application in applications
                         }
@@ -1091,27 +1090,37 @@ def admin_dashboard():
                                 [],
                             )
 
+                            ready_for_review = True
+                            if S08_MODE and current_status != "DRAFT":
+                                from s08_review_panel import show_evidence
+                                position = next(p for p in positions if p["id"] == position_id)
+                                ready_for_review = show_evidence(api_request, application, position)
+
                             if next_statuses:
                                 st.subheader("Update Review Status")
 
                                 with st.form(
-                                    f"review_form_{application_id}"
+                                    f"review_form_{application_id}_{current_status}"
                                 ):
                                     new_status = st.selectbox(
                                         "New Status",
-                                        next_statuses,
+                                        next_statuses, index=None if S08_MODE else 0,
+                                        key=f"decision_{application_id}_{current_status}",
                                     )
 
                                     comment = st.text_area(
                                         "Review Comment",
                                         max_chars=1000,
+                                        key=f"reason_{application_id}_{current_status}",
                                     )
 
                                     confirm = st.form_submit_button(
-                                        "Save Review Decision",
+                                        "Save Review Decision", disabled=not ready_for_review,
                                     )
 
-                                if confirm:
+                                if confirm and S08_MODE and (not new_status or not comment.strip()):
+                                    st.warning("Choose a status and explain the decision.")
+                                elif confirm and ready_for_review:
                                     update_response = api_request(
                                         "PATCH",
                                         (

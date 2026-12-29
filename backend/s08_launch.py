@@ -72,6 +72,8 @@ def backend(serve):
     def identity():
         return IDENTITY
 
+    from s08_admin_review import install
+    install(app, engine)
     wrapper.mount("/s08", app)
     print("S08 API", BASE, "| uploads", uploads, flush=True)
     uvicorn.run(wrapper, host=HOST, port=8008, access_log=False)
