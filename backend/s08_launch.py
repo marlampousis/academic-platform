@@ -74,6 +74,8 @@ def backend(serve):
 
     from s08_admin_review import install
     install(app, engine)
+    from s08_reviewer import install as install_reviewer
+    install_reviewer(app, engine)
     wrapper.mount("/s08", app)
     print("S08 API", BASE, "| uploads", uploads, flush=True)
     uvicorn.run(wrapper, host=HOST, port=8008, access_log=False)

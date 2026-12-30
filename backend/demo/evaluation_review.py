@@ -168,6 +168,7 @@ def committee_evaluation_review_page(
     display_api_error,
     application_id: int,
     assignment_status: str,
+    draft_ids: list[int] | None = None,
 ) -> None:
     """
     Read-only evaluation comparison.
@@ -194,15 +195,19 @@ def committee_evaluation_review_page(
         f"Assignment: {assignment_status}"
     )
 
-    artifact_id = int(
-        st.number_input(
-            "Evaluation artifact ID",
-            min_value=1,
-            value=1,
-            step=1,
+    if draft_ids is not None:
+        if not draft_ids:
+            st.session_state.pop(f"evaluation_view_{application_id}", None)
+            clear_evaluation_exports(application_id)
+            st.info("No saved evaluation draft for this assignment.")
+            return
+        artifact_id = st.selectbox("Saved evaluation draft", draft_ids,
+                                   key=f"saved_evaluation_{application_id}")
+    else:
+        artifact_id = int(st.number_input(
+            "Evaluation artifact ID", min_value=1, value=1, step=1,
             key=f"evaluation_artifact_input_{application_id}",
-        )
-    )
+        ))
 
     state_key = f"evaluation_view_{application_id}"
     existing = st.session_state.get(state_key)

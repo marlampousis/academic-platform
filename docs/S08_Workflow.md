@@ -111,4 +111,28 @@ The comparison uses six paired synthetic profiles in two languages, the same mod
 - [ ] Compare the award, distinct relevant publications and distinct teaching years against the brief. Project experience is desirable. The checkboxes record inspection in the UI only. Include reasons in the saved decision.
 - [ ] Reload with filter ALL. Check the decision, actor, date and comment. Verify closure separately before committee setup, criteria, weights, membership, assignment and evaluation start.
 
-The S08-only evidence endpoint expects the synthetic kit and one demo administrator. File checks do not establish eligibility. The checklist is not an API enforcement mechanism. Live review and decision verification pending.
+The S08-only evidence endpoint expects the synthetic kit and one demo administrator. File checks do not establish eligibility. The checklist is not an API enforcement mechanism. The walkthrough below records the observed demo outcomes.
+
+
+### S08.4 walkthrough results
+
+Position 4785 closed (4787) with deadline 2027-01-31 unchanged. The admin screenshots show 7719, 7721 and 7725 eligible, 7722–7724 rejected and 7720 still a draft. The C04 validation showed both the missing PhD and closed position. C01 and C03 histories included the decision reasons. Committee 4779 is active with four reviewers and assignments 7714, 7715 and 7716 in evaluation.
+
+### S08.5 reviewer walkthrough
+
+R01 saw all three assignments and four criteria. The initial C01 view showed no saved matching report and no scores for R01. A default numeric input did not establish the presence of a draft.
+
+Restart the S08 API and UI. In committee 4779 inspect the submitted evidence for each assignment before scoring. Check C01 (5 PDFs, 9 records), C02 (4, 5), C07 (5, 6, including Greek text). The S08 panel requires an active reviewer on that committee, an eligible submission and an assignment in evaluation. The secretary scores and reads evidence. Existing AI access is limited to chair and members. The draft selector lists successful runs for the selected assignment. Opening a draft uses the existing authorization and integrity checks. No generation is triggered by the panel.
+
+Proposed synthetic rubric for discussion before recording scores (0–10 per criterion). Apply the same rules in both languages. These anchors measure documented scope, not academic quality or impact.
+
+| Criterion | Weight | Pilot anchors |
+|---|---:|---|
+| Qualifications | 20% | 10 for the verified completed field-specific PhD. If it is unclear, pause and reconcile eligibility. |
+| Publications | 35% | 6 for two distinct relevant published works, 8 for three, 10 for four or more. |
+| Teaching | 25% | 6 for two distinct academic years, 8 for three, 10 for four or more. Count each year once. |
+| Research projects | 20% | 0 if no participation is documented in a complete submission, 5 for one documented relevant project, 10 for two or more. This criterion is optional for eligibility. |
+
+If evidence is inaccessible, pause instead of recording zero. Cite document IDs in the justification. Record AI suggestions separately from official scores. In a single-operator simulation, four reviewer accounts do not represent four independent experts.
+
+Pending live checks include reviewer evidence, denied access, saved AI drafts, corrections, concurrent edits, scoring, locking and exports.

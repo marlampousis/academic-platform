@@ -1660,7 +1660,17 @@ def reviewer_dashboard():
 
     assignment_status = selected_assignment["status"]
 
-    if assignment_status in {
+    review = None
+    if S08_MODE and assignment_status == "IN_EVALUATION":
+        from s08_review_panel import reviewer_evidence
+        review = reviewer_evidence(api_request, committee_id, selected_assignment)
+        if review is None:
+            return
+
+    if review and review["role"] == "SECRETARY":
+        st.info("Secretary access includes submitted evidence, scoring and reporting. "
+                "AI review is restricted to chairs and members.")
+    elif assignment_status in {
         "ASSIGNED",
         "IN_EVALUATION",
         "COMPLETED",
@@ -1685,6 +1695,7 @@ def reviewer_dashboard():
             expanded=False,
         ):
             committee_evaluation_review_page(
+                draft_ids=review["draft_ids"] if review else None,
                 api_request=api_request,
                 display_api_error=display_api_error,
                 application_id=int(
